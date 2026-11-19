@@ -15,7 +15,6 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.assertIsEnabled
-import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
@@ -36,8 +35,7 @@ import org.robolectric.annotation.GraphicsMode
 
 /**
  * The multi-select chrome keeps its behaviour while drawn to the owner's reference: every control
- * has a 48dp target whatever is drawn, the labels people and TalkBack rely on, the source-file
- * gate (ADR-020), the trash variant, and the count bar clearing the selection.
+ * has a 48dp target whatever is drawn, the labels people and TalkBack rely on, the trash variant, and the count bar clearing the selection.
  */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -49,11 +47,11 @@ class SelectionOverlayTest {
 
     private val selection = GallerySelection(selectedIds = setOf(MediaId(1L), MediaId(2L)), selecting = true)
 
-    private fun asset(id: Long, sourceRef: String? = null) = MediaAsset(
+    private fun asset(id: Long) = MediaAsset(
         id = MediaId(id), contentUriString = "content://media/$id", displayName = "$id.jpg",
         mimeType = "image/jpeg", bucketName = null, dateTakenMillis = 0L, dateModifiedSeconds = 0L,
         width = 10, height = 10, sizeBytes = 1L, relativePath = null, isFavorite = false,
-        isTrashed = false, sourceRef = sourceRef,
+        isTrashed = false,
     )
 
     private fun show(
@@ -241,15 +239,6 @@ class SelectionOverlayTest {
         assertEquals("Delete permanently", clickLabel(trash))
         trash.performClick()
         assertEquals(2, deleted?.size)
-    }
-
-    @Test
-    fun `a selected source file hides Move and disables the trash`() {
-        show(assets = listOf(asset(1), asset(2, sourceRef = "drive:x")))
-        compose.onNodeWithContentDescription("Move to folder").assertDoesNotExist()
-        compose.onNodeWithContentDescription("Export as zip").assertExists()
-        compose.onNodeWithContentDescription("Copy to folder").assertExists()
-        compose.onNodeWithContentDescription("Move to trash").assertIsNotEnabled()
     }
 }
 

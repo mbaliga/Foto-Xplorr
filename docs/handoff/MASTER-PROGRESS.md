@@ -1861,3 +1861,63 @@ notices from refreshed metadata: Robolectric, kotlinx-serialization, and newer K
 versions now listed; no build file changed), connect 160 to 175 (three such `GradleDependency`
 notices and twelve `LogNotTimber` suggestions for the widgets' `android.util.Log` calls, the app's
 own logging convention). Nothing under `core/` changed.
+
+## From pull request #21, ahead of the rest of it (18 and 19 Nov 2026)
+
+### Selection chrome to the 2026-11-18 reference
+
+Owner: "make sure the UI looks EXACTLY like this, for multiselect and options on select", with a 440 x 956 dp screenshot
+(3-column grid, 9999 selected). The chrome existed from an earlier mockup; it was re-measured against the screenshot and
+rebuilt to it, checked with the Roborazzi render (`SurfaceRenderTest` "selection chrome over the grid", 880 x 1912 at
+xhdpi, compared at x0.5). Nothing has run on a device.
+
+- **Shapes** (`hyle/HyleNotch.kt`): the top-left tab is one `EdgeTab` outline with rounded bottom corners whose right flank
+  keeps a 5.8 dp gap to the count bar (no long slanted cove); the count bar's top-left corner is rounder (22.5 dp) than the
+  other three (16 dp); the trash tab is widened to the reference's base and its right foot sits at x = 408.19.
+  `SelectionChromeGeometryTest` (4 tests) pins the outlines.
+- **Placement** (`gallery/GalleryScreen.kt` `SelectionOverlay`): every measured value is a named constant (glyph boxes 30 dp
+  at x = 56/102/148, count bar 6.8 dp from the right and 7 dp down, 44 dp drawn in a 48 dp target, text insets 29.3/35.2 dp,
+  count 28 sp and "SELECTED" 20 sp at half opacity on one baseline, trash glyph 34 dp centred at x = 356). The bar is sized
+  to its content and never reaches left of x = 198; a count too long (narrow phone, big font scale) first tightens its
+  insets, then scales its type down to 0.3. The chrome is laid out left to right in every locale (the geometry is
+  screen-absolute). Trash red is a fixed `0xFFFF0000`, not the accent.
+- **Per-tile mark, decided**: the reference shows every visible tile plain while 9999 are selected, so a selected tile now
+  draws NO mark (the old primary wash and the ✓ chip are gone from `MediaTile` and the stamp tile in `ZoomGrid.kt`). The
+  cue moves to the tiles left OUT: they get a 55% black wash (`UnselectedDim`) while selecting, so a partial selection is
+  still visible and the reference (all selected) is unchanged. TalkBack gets `selected` and "Selected" / "Not selected"
+  through `selectionSemantics`. Tests: `SelectionOverlayTest` (16), `SelectedTileTest` (2).
+- Device checks are in `docs/device-test/selection-and-preview-checklist.md`.
+
+### Long-press preview window to the 2026-11-19 reference
+
+Owner: "If I long press an image or video to see a preview, this is what the window chrome should look like. Make no
+mistake, do a side-by-side comparison if needed", with a 1004 x 1004 px reference (a photo in a square card with rounded
+outer corners and a thin black frame, a black tab in the top-left corner holding "1 2 3", a black square tab in the
+bottom-right holding a white ✕, both joined to the frame with concave fillets). Follow-up answers: "1 2 3" are three action
+icons (none named), and the behaviour is user selectable: "if close on release, then don't show the chrome. If it stays
+open, then the chrome is needed." Nothing has run on a device.
+
+- **The setting** (`gallery/GalleryPreferences.kt` `peekMode`, key `peek_mode`; `SettingsTabs.kt`): a "Preview window" row
+  directly under "Long press does", shown only while that is "Quick preview", with two chips: **"Closes when you let go"
+  (default, `PeekMode.CLOSE_ON_RELEASE`)** and "Stays open" (`STAYS_OPEN`). Only the enum name is stored; an unknown or
+  missing value reads as the default, so existing installs keep today's behaviour.
+- **Close-on-release mode**: `MediaPeek` exactly as before (hold to peek, lift to go back), with NO chrome. Its hint string
+  moved to `PeekCopy.RELEASE_HINT`; nothing else changed.
+- **Stays-open mode** (`gallery/PeekWindow.kt` `PeekWindow`, drawn last in the `GalleryScreen` overlay Box): a long press
+  opens the window, lifting the finger leaves it up (a release after a hold is never a tap, and the window's backdrop takes
+  every later touch, so nothing under it is pressed), and it closes on the ✕, Back, Escape, a tap outside the card, after any of its three actions, and when the previewed item
+  leaves the rendered list. TalkBack's long-click opens it too (`longClickSemantics(..., peekStaysOpen)`).
+- **The three icons, decided**: the owner named no actions, so the slots hold the multi-select bar's three (zip export,
+  move to folder, copy to folder; `ic_action_zip` / `ic_action_move` / `ic_action_copy`, white, through a shared `TabGlyph`
+  that `SelectionGlyph` now delegates to). Nothing shows in the Trash. Each icon runs through the screen's `GalleryActions` on
+  the one previewed item, then closes the window.
+- **Shapes** (`hyle/HyleNotch.kt` `PeekChrome`, `PeekFrameShape`, `Path.addRoundedOrthogonalPolygon`): the frame, the two
+  tabs and their concave fillets are one outline whose measurements are fractions of the card width, so it scales with the
+  window. The window side is the shorter screen side less 24 dp a side (392 dp on a 440 dp phone, the reference's size),
+  clamped to 160..520 dp. A sensitive photo is shown blurred in the window as on the grid, and only reaches the window
+  through the browsable list (TRAPS #33).
+- **Side-by-side**: `PeekWindowRenderTest` (3 Roborazzi renders) was diffed against the reference with an adapted
+  `diff.py` (scratch). Edge-by-edge, the tab and frame outlines agree to a mean under 0.12 dp and a worst under 0.9 dp, no
+  sample over 1 dp; the ✕ ink box is within 0.33 dp.
+- Tests: `PeekWindowGestureTest` (16), `PeekModeTest` (9), `PeekWindowRenderTest` (3 renders), `LongPressResolverTest` (+3),
+  `PaneRenderTest` (+1, the Preview window row). Device checks are in `docs/device-test/selection-and-preview-checklist.md`.
