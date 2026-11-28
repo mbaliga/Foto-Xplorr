@@ -167,7 +167,7 @@ The consequences for the product text (the listing, the README, the save sheet) 
 - HEIC export uses `androidx.heifwriter` (API 28+, and only when a real HEVC encoder is present —
   see `isHeicExportSupported`), the one new dependency this ADR's original decision did not
   anticipate. It needed `tools:overrideLibrary` in the manifest (the library's own minSdk is 28;
-  this app's stays 26) — the same escape hatch already used for `dev.aarso:hyle`, and gated at
+  this app's stays 26) — the same escape hatch already used for `com.asystemofcells:hyle`, and gated at
   every call site so no code path below API 28 can reach it regardless.
 
 ### Reversal

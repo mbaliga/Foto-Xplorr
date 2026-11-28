@@ -18,7 +18,7 @@ class SheetGeometryTest {
 
     @Test
     fun `the corner matches the shells own radius`() {
-        assertEquals(dev.aarso.cellshell.SpatialMotion.PARK_CORNER_DP, SheetGeometry.FULL_CORNER_DP, 0f)
+        assertEquals(com.asystemofcells.cellshell.SpatialMotion.PARK_CORNER_DP, SheetGeometry.FULL_CORNER_DP, 0f)
     }
 
     @Test

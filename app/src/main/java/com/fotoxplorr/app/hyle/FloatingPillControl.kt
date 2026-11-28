@@ -43,7 +43,7 @@ import androidx.compose.ui.unit.sp
  * dropped on its end.
  *
  * The middle used to be a horizontal position scrubber. It is a readout now because the
- * Niagara-style [dev.aarso.cellshell.EdgeTimelineScrubber] down the right edge does that job
+ * Niagara-style [com.asystemofcells.cellshell.EdgeTimelineScrubber] down the right edge does that job
  * properly — it names the month under the finger, which a 200px track with a dot on it never
  * could — and two position controls on one screen that can disagree about where you are is
  * worse than either alone. So the pill stops competing to *set* position and reports it

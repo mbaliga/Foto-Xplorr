@@ -2,7 +2,7 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools">
     <!--
-      dev.aarso:hyle declares minSdk=31 (see hyle-design-system/hyle/build.gradle.kts);
+      com.asystemofcells:hyle declares minSdk=31 (see hyle-design-system/hyle/build.gradle.kts);
       this app's own minSdk stays 26 (unchanged: lowering device support was out of
       scope for this change). tools:overrideLibrary is the standard AGP manifest-merger
       escape hatch for "I know a dependency asks for a higher minSdk than the app
@@ -20,7 +20,7 @@
       isHeicExportSupported), so no code path below API 28 can reach it regardless of what
       the manifest merger would otherwise refuse to build.
     -->
-    <uses-sdk tools:overrideLibrary="dev.aarso.hyle,androidx.heifwriter" />
+    <uses-sdk tools:overrideLibrary="com.asystemofcells.hyle,androidx.heifwriter" />
 
     <!--
       Lets the background work job survive a reboot (JobInfo.setPersisted, in

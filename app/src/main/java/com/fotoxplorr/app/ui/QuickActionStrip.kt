@@ -79,7 +79,7 @@ class QuickActionItem(
 /**
  * The cells to draw: [items] when the shell's bottom room really is two-stage, none when it is not.
  * On a window too short for the peek (split-screen, landscape at a large font) the shell is
- * single-stage ([dev.aarso.cellshell.SpatialController.hasBottomPeek] false) and the first screenful
+ * single-stage ([com.asystemofcells.cellshell.SpatialController.hasBottomPeek] false) and the first screenful
  * of the room is the list itself, so a strip would only repeat the rows below it.
  */
 fun visibleQuickActions(showStrip: Boolean, items: List<QuickActionItem>): List<QuickActionItem> =
@@ -173,7 +173,7 @@ private fun QuickActionCell(item: QuickActionItem, modifier: Modifier) {
  *
  * @param quickActions the strip's cells; empty means no strip.
  * @param showStrip false drops the strip AND the navigation-bar spacer under it, for a shell that
- *   has no bottom peek on this window ([dev.aarso.cellshell.SpatialController.hasBottomPeek]): the
+ *   has no bottom peek on this window ([com.asystemofcells.cellshell.SpatialController.hasBottomPeek]): the
  *   room is single-stage there, so both would sit on top of the rows they duplicate.
  * @param contentPadding the list's own padding, inside the scroll.
  */

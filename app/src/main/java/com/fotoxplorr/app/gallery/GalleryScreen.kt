@@ -101,7 +101,7 @@ import androidx.compose.ui.platform.LocalView
 import androidx.core.view.WindowCompat
 import androidx.compose.runtime.snapshotFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
-import dev.aarso.cellshell.SpatialController
+import com.asystemofcells.cellshell.SpatialController
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -129,11 +129,11 @@ import com.fotoxplorr.app.hyle.TRASH_DESIGN_H
 import com.fotoxplorr.app.hyle.TRASH_DESIGN_W
 import com.fotoxplorr.app.hyle.shadeHeight
 import androidx.compose.foundation.layout.offset
-import dev.aarso.cellshell.ShakeToRefresh
-import dev.aarso.cellshell.OpenPark
-import dev.aarso.cellshell.ParkStyle
-import dev.aarso.cellshell.SpatialShell
-import dev.aarso.cellshell.rememberSpatialController
+import com.asystemofcells.cellshell.ShakeToRefresh
+import com.asystemofcells.cellshell.OpenPark
+import com.asystemofcells.cellshell.ParkStyle
+import com.asystemofcells.cellshell.SpatialShell
+import com.asystemofcells.cellshell.rememberSpatialController
 import com.fotoxplorr.app.media.MediaAsset
 import androidx.activity.compose.BackHandler
 import com.fotoxplorr.app.organize.LibraryState
@@ -153,7 +153,7 @@ import kotlinx.coroutines.launch
 // ---- adaptive package: window sizing, the pinch/scroll zoom rungs, and keyboard shortcuts.
 // See each file's own doc for why this stays pure Kotlin with no Compose/Android import of its
 // own -- the mapping into real Compose types (Key, WindowMetrics, ParkStyle) happens only here,
-// at this call site, same as this file already does for `dev.aarso.cellshell`'s ParkStyle.
+// at this call site, same as this file already does for `com.asystemofcells.cellshell`'s ParkStyle.
 import com.fotoxplorr.app.composite.MediaIdSetSaver
 import com.fotoxplorr.app.composite.rememberCompositeView
 import com.fotoxplorr.app.composite.stackOf
@@ -495,7 +495,7 @@ private data class PasswordRequest(
  * [com.fotoxplorr.app.ui.RoomGeography]: the view's details at the top, its actions at the bottom (a short pull stops on a strip of
  * quick actions, a longer one opens them all), its view options at the right. None of them is a screen — opening one pushes no back-stack entry, the grid stays
  * alive and visible behind it, and dragging it back is the way out. The motion comes from
- * `dev.aarso:cell-shell`, which every app in the constellation now shares, because the owner
+ * `com.asystemofcells:cell-shell`, which every app in the constellation now shares, because the owner
  * asked for one navigation feel everywhere and the only way to guarantee that is one
  * implementation.
  *
@@ -1191,7 +1191,7 @@ private fun GalleryBrowser(
 
     // The destinations, with Map before Experimental (see MapMode.kt).
     val railItems = remember {
-        railWords().map { (id, label) -> dev.aarso.cellshell.WheelItem(id, label) }
+        railWords().map { (id, label) -> com.asystemofcells.cellshell.WheelItem(id, label) }
     }
     // What choosing a rail word does, once, for the pull-out room's rail and the pinned panel's:
     // a destination word leaves the map and the route; the Map word opens the map over the
@@ -2215,7 +2215,7 @@ private fun ShadedPane(
 @Composable
 private fun PersistentNavRail(
     presentation: NavRailPresentation,
-    items: List<dev.aarso.cellshell.WheelItem>,
+    items: List<com.asystemofcells.cellshell.WheelItem>,
     selectedId: String,
     onSelect: (String) -> Unit,
     onOpenSettings: () -> Unit,

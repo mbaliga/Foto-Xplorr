@@ -1,6 +1,6 @@
 package com.fotoxplorr.app.gallery
 
-import dev.aarso.cellshell.ScrubberEdge
+import com.asystemofcells.cellshell.ScrubberEdge
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -186,9 +186,9 @@ class RailBulgeTest {
 
 class RailMappingTest {
     private val stops = listOf(
-        dev.aarso.cellshell.ScrubberStop("Jan", 0),
-        dev.aarso.cellshell.ScrubberStop("Feb", 10),
-        dev.aarso.cellshell.ScrubberStop("Mar", 30),
+        com.asystemofcells.cellshell.ScrubberStop("Jan", 0),
+        com.asystemofcells.cellshell.ScrubberStop("Feb", 10),
+        com.asystemofcells.cellshell.ScrubberStop("Mar", 30),
     )
 
     @Test

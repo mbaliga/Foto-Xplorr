@@ -3,7 +3,7 @@ package com.fotoxplorr.app.ui
 import android.content.Context
 import androidx.compose.ui.graphics.toArgb
 import com.fotoxplorr.app.gallery.GalleryPreferences
-import dev.aarso.crashrecovery.CrashRecoveryStyle
+import com.asystemofcells.crashrecovery.CrashRecoveryStyle
 
 /**
  * The accent handed to the crash-recovery screen, resolved from the user's persisted choice so a

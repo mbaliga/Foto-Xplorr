@@ -46,12 +46,12 @@ navigation act and it happens **on the content**, not through chrome.
   screen would just be a form. The video's ordering is the one to copy, and the implementation
   does: the photo departs first, the ground resolves under it, the text settles last.
 
-**Refresh is a shake**, not a pull (`ShakeToRefresh`, now in `dev.aarso:cell-shell`). A
+**Refresh is a shake**, not a pull (`ShakeToRefresh`, now in `com.asystemofcells:cell-shell`). A
 deliberate physical gesture that needs no affordance copy and competes with no scroll.
 
 ## Where the pattern lives
 
-`dev.aarso:cell-shell`, in Shared-Libraries-asoc. **One implementation, not one per app** —
+`com.asystemofcells:cell-shell`, in Shared-Libraries-asoc. **One implementation, not one per app** —
 "followed everywhere" is a claim about consistency, and two apps each deriving their own
 version of the same gesture is exactly how consistency drifts. It ships `SpatialShell` +
 `SpatialController` (the rooms and their motion), `WordWheelRail`, `EdgeTimelineScrubber` and

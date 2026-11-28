@@ -65,8 +65,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import dev.aarso.cellshell.ScrubberEdge
-import dev.aarso.cellshell.ScrubberStop
+import com.asystemofcells.cellshell.ScrubberEdge
+import com.asystemofcells.cellshell.ScrubberStop
 import kotlin.math.abs
 import kotlinx.coroutines.delay
 

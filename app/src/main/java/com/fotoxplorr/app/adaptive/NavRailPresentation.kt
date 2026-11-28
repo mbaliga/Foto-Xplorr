@@ -52,7 +52,7 @@ fun navRailPresentation(sizeClass: WindowSizeClass, userCollapsed: Boolean): Nav
  * How the home surface should move when something opens beside or over it -- shrink alone, or
  * shrink AND turn about its hinge edge.
  *
- * This is `dev.aarso.cellshell.ParkStyle` in every way that matters (SLIDE is shrink-only,
+ * This is `com.asystemofcells.cellshell.ParkStyle` in every way that matters (SLIDE is shrink-only,
  * SWIVEL is shrink-and-turn) but declared fresh here rather than imported: this package is pure
  * Kotlin with no Compose/Android on its classpath, by the task's own hard constraint, and
  * `cellshell`'s type -- however plain the enum itself looks -- lives in a Compose-UI module this

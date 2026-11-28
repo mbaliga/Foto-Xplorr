@@ -41,8 +41,8 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.fotoxplorr.app.ui.HyleGrotesk
-import dev.aarso.cellshell.SpatialMotion
-import dev.aarso.cellshell.WheelItem
+import com.asystemofcells.cellshell.SpatialMotion
+import com.asystemofcells.cellshell.WheelItem
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
@@ -55,7 +55,7 @@ import kotlin.math.roundToInt
  * every other word smaller (17sp) and fading out with distance. No marker: the reference has none, and the
  * current word is told by its size and weight (and `selected` semantics), not by colour alone.
  *
- * An app-local wheel, not `dev.aarso:cell-shell`'s `WordWheelRail`. The shared rail's type, its
+ * An app-local wheel, not `com.asystemofcells:cell-shell`'s `WordWheelRail`. The shared rail's type, its
  * distance fade and its marker box are private constants a host cannot reach, and none of them is
  * the reference's. Restyling through parameters was not possible, so this is the same wheel
  * re-cut; the shared library is untouched.

@@ -9,13 +9,13 @@ import androidx.compose.animation.core.tween
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.State
 import androidx.compose.ui.graphics.Color
-import dev.aarso.hyle.Argb
-import dev.aarso.hyle.Provenance
-import dev.aarso.hyle.Pulse
-import dev.aarso.hyle.tokens.HyleTokens
+import com.asystemofcells.hyle.Argb
+import com.asystemofcells.hyle.Provenance
+import com.asystemofcells.hyle.Pulse
+import com.asystemofcells.hyle.tokens.HyleTokens
 
 /**
- * Bridges dev.aarso:hyle's platform-neutral tokens/contract into Compose. `:hyle` is
+ * Bridges com.asystemofcells:hyle's platform-neutral tokens/contract into Compose. `:hyle` is
  * deliberately Compose-free (its own build.gradle.kts: "pure data + contract ... no
  * Compose, no colour committed") so every consumer needs this tiny adapter layer; this
  * is Fotoz's copy of it, not something that belongs upstream in `:hyle` itself.

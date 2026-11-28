@@ -7,9 +7,9 @@ The one network-capable feature (remote AI) is opt-in, off by default, and requi
 supply their own provider key.
 
 - **Package**: `com.fotoxplorr.app` (debug builds: `com.fotoxplorr.app.debug`)
-- **UI**: Jetpack Compose, Material 3 for controls, `dev.aarso:hyle` for design tokens
-- **Navigation**: `dev.aarso:cell-shell` — the constellation's shared spatial shell
-- **Reliability**: `dev.aarso:crash-recovery` — device-only crash capture and recovery screen
+- **UI**: Jetpack Compose, Material 3 for controls, `com.asystemofcells:hyle` for design tokens
+- **Navigation**: `com.asystemofcells:cell-shell` — the constellation's shared spatial shell
+- **Reliability**: `com.asystemofcells:crash-recovery` — device-only crash capture and recovery screen
 
 ---
 
@@ -172,7 +172,7 @@ the app's own organisational layer, not the photos.
 ## 2. Interaction patterns
 
 Fotoz uses the **fonebrew spatial pattern**, shared across the constellation via
-`dev.aarso:cell-shell`. The full specification is in [`fonebrew-navigation.md`](fonebrew-navigation.md);
+`com.asystemofcells:cell-shell`. The full specification is in [`fonebrew-navigation.md`](fonebrew-navigation.md);
 what follows is how this app applies it.
 
 ### Rooms, not screens
@@ -704,7 +704,7 @@ deliberately — it was once absent, which is how a lint error sat on a branch u
 
 ### Build composition
 
-`dev.aarso:hyle`, `dev.aarso:crash-recovery` and `dev.aarso:cell-shell` are consumed as **git
+`com.asystemofcells:hyle`, `com.asystemofcells:crash-recovery` and `com.asystemofcells:cell-shell` are consumed as **git
 submodules + Gradle `includeBuild` dependency substitution** — the constellation's one sanctioned
 sharing mechanism, with no Maven registry involved.
 

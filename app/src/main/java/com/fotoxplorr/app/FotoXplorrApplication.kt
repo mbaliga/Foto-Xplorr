@@ -10,11 +10,11 @@ import coil3.request.crossfade
 import com.fotoxplorr.app.background.BackgroundScheduler
 import com.fotoxplorr.app.background.BackgroundWorkRunnerRegistry
 import com.fotoxplorr.app.background.WorkRulesStore
-import dev.aarso.crashrecovery.CrashRecovery
+import com.asystemofcells.crashrecovery.CrashRecovery
 import okio.Path.Companion.toOkioPath
 
 /**
- * Installs Hyle's optional dev.aarso:crash-recovery utility (own Gradle module, zero
+ * Installs Hyle's optional com.asystemofcells:crash-recovery utility (own Gradle module, zero
  * dependency on :hyle, plain android.widget views) -- captures a device-only launch/runtime
  * crash and shows a recovery screen on the next launch instead of the app's real content.
  * See FotoXplorrActivity.onCreate() for the matching maybeShowRecovery() call.

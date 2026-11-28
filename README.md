@@ -132,8 +132,8 @@ git submodule update --init
 ./scripts/verify.sh
 ```
 
-It also consumes the constellation's shared libraries (`dev.aarso:cell-shell`, the spatial rooms
-shell, and `dev.aarso:crash-recovery`) as a second submodule, `shared-libraries/`, from
+It also consumes the constellation's shared libraries (`com.asystemofcells:cell-shell`, the spatial rooms
+shell, and `com.asystemofcells:crash-recovery`) as a second submodule, `shared-libraries/`, from
 [Shared-Libraries-asoc](https://github.com/mbaliga/Shared-Libraries-asoc), again through a Gradle
 `includeBuild`. The pin on this branch (`18fc20e`, which adds the two-stage bottom room the actions
 rooms use and the timeline strip's edge) lives on that repo's `claude/friendly-lovelace-06dito` branch, in its PR #17, which must

@@ -38,7 +38,7 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import dev.aarso.cellshell.WheelItem
+import com.asystemofcells.cellshell.WheelItem
 import com.fotoxplorr.app.curate.ArchiveAdvisor
 import com.fotoxplorr.app.curate.ArchiveReviewItem
 import com.fotoxplorr.app.curate.ArchiveSuggestionsReview
@@ -177,7 +177,7 @@ fun destinationEmptyMessage(
  * reference's light grey ground and near-black type); the pinned rail on a wide window keeps the
  * default [RailPalette.Dark].
  *
- * The rail is [DestinationWordRail], an app-local re-cut of `dev.aarso:cell-shell`'s word wheel.
+ * The rail is [DestinationWordRail], an app-local re-cut of `com.asystemofcells:cell-shell`'s word wheel.
  * The shared wheel is still the behaviour (the run turns, the hovered word is committed as the
  * wheel hesitates, release only settles), but its type, fade and marker are private constants that
  * cannot be set from outside and none of them is the reference's -- see that composable's own doc.

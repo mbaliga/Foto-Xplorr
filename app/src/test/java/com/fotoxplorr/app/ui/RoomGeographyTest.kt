@@ -1,6 +1,6 @@
 package com.fotoxplorr.app.ui
 
-import dev.aarso.cellshell.RoomEdge
+import com.asystemofcells.cellshell.RoomEdge
 import java.io.File
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals

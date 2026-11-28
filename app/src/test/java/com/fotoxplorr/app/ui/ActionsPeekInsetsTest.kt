@@ -21,10 +21,10 @@ import com.fotoxplorr.app.gallery.GalleryPreferencesState
 import com.fotoxplorr.app.gallery.GallerySelection
 import com.fotoxplorr.app.render.emptyState
 import com.fotoxplorr.app.render.noOpActions
-import dev.aarso.cellshell.RoomStage
-import dev.aarso.cellshell.SpatialController
-import dev.aarso.cellshell.SpatialShell
-import dev.aarso.cellshell.rememberSpatialController
+import com.asystemofcells.cellshell.RoomStage
+import com.asystemofcells.cellshell.SpatialController
+import com.asystemofcells.cellshell.SpatialShell
+import com.asystemofcells.cellshell.rememberSpatialController
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule

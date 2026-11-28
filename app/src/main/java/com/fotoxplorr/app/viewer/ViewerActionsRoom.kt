@@ -134,7 +134,7 @@ fun ViewerActionsRoom(
     /** Closes the room. Only the quick strip's Favourite needs it: every other handler passed in
      *  closes the room itself. */
     onCloseRoom: () -> Unit = {},
-    /** [dev.aarso.cellshell.SpatialController.hasBottomPeek]: false on a window too short for the
+    /** [com.asystemofcells.cellshell.SpatialController.hasBottomPeek]: false on a window too short for the
      *  peek, where the room is single-stage and the strip would only repeat the rows below it. */
     hasBottomPeek: Boolean = true,
     modifier: Modifier = Modifier,

@@ -1,8 +1,8 @@
 package com.fotoxplorr.app.viewer
 
 import androidx.compose.ui.geometry.Rect
-import dev.aarso.cellshell.SpatialMotion
-import dev.aarso.cellshell.parkDistance
+import com.asystemofcells.cellshell.SpatialMotion
+import com.asystemofcells.cellshell.parkDistance
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull

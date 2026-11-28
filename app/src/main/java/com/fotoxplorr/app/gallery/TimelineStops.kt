@@ -1,7 +1,7 @@
 package com.fotoxplorr.app.gallery
 
 import com.fotoxplorr.app.media.MediaAsset
-import dev.aarso.cellshell.ScrubberStop
+import com.asystemofcells.cellshell.ScrubberStop
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter

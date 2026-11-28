@@ -8,7 +8,7 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.dp
-import dev.aarso.cellshell.WheelItem
+import com.asystemofcells.cellshell.WheelItem
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -66,7 +66,7 @@ class DestinationWordRailFitTest {
     @Test
     fun `Experimental is not cut in the pull-out room of a 360 dp phone`() {
         // The open park keeps 47% of the window for the card, so the room gets the other 53%.
-        mountAt((360 * (1f - dev.aarso.cellshell.OpenPark().keepFraction)).toInt())
+        mountAt((360 * (1f - com.asystemofcells.cellshell.OpenPark().keepFraction)).toInt())
         assertFalse(layoutOf(HyleDestination.PLACES.label).isLineEllipsized(0))
     }
 

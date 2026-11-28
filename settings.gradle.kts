@@ -53,7 +53,7 @@ if (providers.gradleProperty("fotoz.native").isPresent) {
     include(":ut:bridge")
 }
 
-// Hyle Design System (dev.aarso:hyle / dev.aarso:crash-recovery), pulled in via the
+// Hyle Design System (com.asystemofcells:hyle / com.asystemofcells:crash-recovery), pulled in via the
 // constellation's one sanctioned sharing mechanism (D-A): git submodule + Gradle
 // includeBuild dependency substitution. No vendored Hyle source, no registry publish.
 // See app/build.gradle.kts for the consumed coordinates and README.md for the AGP-pin
@@ -62,24 +62,24 @@ if (providers.gradleProperty("fotoz.native").isPresent) {
 // composite builds with "Using multiple versions of the Android Gradle plugin".
 includeBuild("hyle-design-system") {
     // The explicit rule is load-bearing, not decoration. hyle-design-system still contains a
-    // :crash-recovery TOMBSTONE that declares the same dev.aarso:crash-recovery coordinate as the
+    // :crash-recovery TOMBSTONE that declares the same com.asystemofcells:crash-recovery coordinate as the
     // real module in shared-libraries (deliberately — see that module's MOVED.md; it exists so
     // consumers who have NOT migrated get an actionable compile error rather than an unresolved
     // dependency). With two composites offering one coordinate, Gradle fails with:
     //
-    //   Module version 'dev.aarso:crash-recovery' is not unique in composite: can be provided by
+    //   Module version 'com.asystemofcells:crash-recovery' is not unique in composite: can be provided by
     //   [project :hyle-design-system:crash-recovery, project :shared-libraries:crash-recovery]
     //
     // Declaring ANY explicit substitution for an included build disables AUTOMATIC substitution
     // for that build, so naming :hyle here removes hyle-design-system as a crash-recovery
     // candidate and the coordinate resolves unambiguously from shared-libraries.
     dependencySubstitution {
-        substitute(module("dev.aarso:hyle")).using(project(":hyle"))
+        substitute(module("com.asystemofcells:hyle")).using(project(":hyle"))
     }
 }
 
-// Shared constellation libraries (dev.aarso:crash-recovery, dev.aarso:cell-shell,
-// dev.aarso:search-core), pulled in by
+// Shared constellation libraries (com.asystemofcells:crash-recovery, com.asystemofcells:cell-shell,
+// com.asystemofcells:search-core), pulled in by
 // the same sanctioned mechanism as Hyle (D-A): git submodule + Gradle includeBuild. Gradle
 // substitutes those coordinates with this build's projects, so no Maven registry is involved.
 //

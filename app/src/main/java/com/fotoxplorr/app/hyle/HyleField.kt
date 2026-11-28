@@ -70,7 +70,7 @@ data class HyleFieldStyle(
  * is cut back to seat it, so the tab reads as *part of* the field rather than a sticker on it.
  *
  * A focused or invalid field also takes a coloured hairline border; a required field shows a `*`
- * at the trailing edge. Colours come from [dev.aarso.hyle.tokens.HyleTokens] so the field, the
+ * at the trailing edge. Colours come from [com.asystemofcells.hyle.tokens.HyleTokens] so the field, the
  * toggle and the edge notches all speak with one palette.
  *
  * This is the chrome only — pass the label/value as [content], or use [HyleTextField] for an

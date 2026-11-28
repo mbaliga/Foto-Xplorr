@@ -130,7 +130,7 @@ import com.fotoxplorr.app.viewer.ExternalViewerActivity
 import com.fotoxplorr.app.viewer.ViewerScreen
 import com.fotoxplorr.app.vision.colourVisionCopyAllowed
 import com.fotoxplorr.core.model.MediaId
-import dev.aarso.crashrecovery.CrashRecovery
+import com.asystemofcells.crashrecovery.CrashRecovery
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -161,7 +161,7 @@ class FotoXplorrActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         // Any app can send this activity an intent; a hostile extra must not crash it on launch.
         intent?.withSafeExtras()
-        // First thing, per dev.aarso:crash-recovery's documented contract: if a crash was
+        // First thing, per com.asystemofcells:crash-recovery's documented contract: if a crash was
         // captured last run, show the recovery screen instead of this activity's real
         // content and finish this instance.
         if (CrashRecovery.maybeShowRecovery(this, appLabel = "Fotoz", style = crashRecoveryStyle(this))) return

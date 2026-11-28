@@ -50,7 +50,7 @@ import com.fotoxplorr.app.share.SharePreparer
 import com.fotoxplorr.app.ui.FotoXplorrTheme
 import com.fotoxplorr.app.ui.crashRecoveryStyle
 import com.fotoxplorr.core.model.MediaId
-import dev.aarso.crashrecovery.CrashRecovery
+import com.asystemofcells.crashrecovery.CrashRecovery
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch

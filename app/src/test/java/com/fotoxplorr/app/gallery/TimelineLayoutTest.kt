@@ -1,7 +1,7 @@
 package com.fotoxplorr.app.gallery
 
 import com.fotoxplorr.app.adaptive.ZOOM_RUNG_STAMPS
-import dev.aarso.cellshell.ScrubberEdge
+import com.asystemofcells.cellshell.ScrubberEdge
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue

@@ -143,9 +143,9 @@ import com.fotoxplorr.app.vision.rememberColourVisionViewer
 import com.fotoxplorr.app.vision.visionSupport
 import com.fotoxplorr.core.formats.composite.StereoPair
 import com.fotoxplorr.core.model.MediaId
-import dev.aarso.cellshell.ParkStyle
-import dev.aarso.cellshell.SpatialShell
-import dev.aarso.cellshell.rememberSpatialController
+import com.asystemofcells.cellshell.ParkStyle
+import com.asystemofcells.cellshell.SpatialShell
+import com.asystemofcells.cellshell.rememberSpatialController
 import kotlin.math.ln
 import kotlin.math.PI
 import kotlin.math.abs

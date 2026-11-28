@@ -4,7 +4,7 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.Dp
-import dev.aarso.cellshell.RoomEdge
+import com.asystemofcells.cellshell.RoomEdge
 
 /** What a room is FOR. The edge a kind lives on is [RoomGeography]'s to say, nobody else's. */
 enum class RoomKind {

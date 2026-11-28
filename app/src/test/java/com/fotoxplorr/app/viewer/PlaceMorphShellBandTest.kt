@@ -1,6 +1,6 @@
 package com.fotoxplorr.app.viewer
 
-import dev.aarso.cellshell.SpatialMotion
+import com.asystemofcells.cellshell.SpatialMotion
 import org.junit.Assert.assertEquals
 import org.junit.Test
 

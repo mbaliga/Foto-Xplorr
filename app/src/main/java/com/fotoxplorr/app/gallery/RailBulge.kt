@@ -1,6 +1,6 @@
 package com.fotoxplorr.app.gallery
 
-import dev.aarso.cellshell.ScrubberEdge
+import com.asystemofcells.cellshell.ScrubberEdge
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.cos
@@ -243,7 +243,7 @@ internal object RailMapping {
     }
 
     /** The last stop that begins at or before [index], or null before the first stop. */
-    fun stopForIndex(stops: List<dev.aarso.cellshell.ScrubberStop>, index: Int): dev.aarso.cellshell.ScrubberStop? =
+    fun stopForIndex(stops: List<com.asystemofcells.cellshell.ScrubberStop>, index: Int): com.asystemofcells.cellshell.ScrubberStop? =
         stops.lastOrNull { it.itemIndex <= index }
 
     /** Where an item sits along a rail of [lengthPx], at the centre of its band. */
@@ -254,13 +254,13 @@ internal object RailMapping {
 
     /** The stops that have room for a label: a greedy pass keeping those at least [minGapPx] apart. */
     fun thinned(
-        stops: List<dev.aarso.cellshell.ScrubberStop>,
+        stops: List<com.asystemofcells.cellshell.ScrubberStop>,
         itemCount: Int,
         lengthPx: Float,
         minGapPx: Float,
-    ): List<dev.aarso.cellshell.ScrubberStop> {
+    ): List<com.asystemofcells.cellshell.ScrubberStop> {
         if (stops.isEmpty() || itemCount <= 0 || lengthPx <= 0f) return emptyList()
-        val kept = ArrayList<dev.aarso.cellshell.ScrubberStop>(stops.size)
+        val kept = ArrayList<com.asystemofcells.cellshell.ScrubberStop>(stops.size)
         var last = Float.NEGATIVE_INFINITY
         for (stop in stops) {
             val y = centerAlong(stop.itemIndex, itemCount, lengthPx)
@@ -273,10 +273,10 @@ internal object RailMapping {
 
     /** The stop before / after the one holding [index], for the stepper alternative; null at the ends. */
     fun neighbourStop(
-        stops: List<dev.aarso.cellshell.ScrubberStop>,
+        stops: List<com.asystemofcells.cellshell.ScrubberStop>,
         index: Int,
         forward: Boolean,
-    ): dev.aarso.cellshell.ScrubberStop? {
+    ): com.asystemofcells.cellshell.ScrubberStop? {
         val current = stops.indexOfLast { it.itemIndex <= index }
         val target = if (forward) current + 1 else if (current <= 0) -1 else current - 1
         // Before the first stop (current == -1) "forward" is the first stop.

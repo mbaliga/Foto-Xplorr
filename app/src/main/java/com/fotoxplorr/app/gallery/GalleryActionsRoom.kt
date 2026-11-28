@@ -95,7 +95,7 @@ fun GalleryActionsRoom(
     onStartSelection: () -> Unit,
     onNewCollection: () -> Unit,
     onCloseRoom: () -> Unit,
-    /** [dev.aarso.cellshell.SpatialController.hasBottomPeek]: false on a window too short for the
+    /** [com.asystemofcells.cellshell.SpatialController.hasBottomPeek]: false on a window too short for the
      *  peek, where the room is single-stage and the strip would only repeat the rows below it. */
     hasBottomPeek: Boolean = true,
     /** Compare / survey the chosen photos; null hides the row (see [SurveySet]). */

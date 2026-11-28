@@ -1,7 +1,7 @@
 package com.fotoxplorr.app.gallery
 
 import com.fotoxplorr.app.adaptive.isStampRung
-import dev.aarso.cellshell.ScrubberEdge
+import com.asystemofcells.cellshell.ScrubberEdge
 
 /**
  * Where the timeline strip sits (owner #25: "can be left or right with a vertical scroll, or top

@@ -39,7 +39,7 @@ rule stands: device behaviour goes on a checklist and is never claimed verified.
 
 - **Product.** Foto Xplorr ("Fotoz"): a local-first, Apache-2.0 Android photo, video and audio gallery
   (package `com.fotoxplorr.app`, `v0.3.0-ai-spatial`). Own SQLite catalogue indexed from MediaStore;
-  fonebrew rooms navigation via `dev.aarso:cell-shell`; on-device recognition (ML Kit bundled, MediaPipe
+  fonebrew rooms navigation via `com.asystemofcells:cell-shell`; on-device recognition (ML Kit bundled, MediaPipe
   embeddings); Places, a compass view and two OpenGL ES 2 photo scenes; a non-destructive editor;
   metadata-clean sharing; opt-in BYOK remote AI in a separate `connect` flavour. Two flavours on one
   `connectivity` dimension: `offline` (no INTERNET, no network library, build-time enforced) and `connect`.
@@ -50,7 +50,7 @@ rule stands: device behaviour goes on a checklist and is never claimed verified.
 - **Targets today.** Android only (minSdk 26, compile/target 36), sideloaded debug-keystore-signed APKs
   (`.github/workflows/release-apk.yml`); no store listing yet (WP7.7). Ubuntu Touch and Linux are designed
   in Phases 8 and 9. iOS, iPadOS, macOS and Windows appear nowhere in the repo.
-- **Stack.** Kotlin 2.1.0 (jvmTarget 17); Jetpack Compose (BOM 2025.05.01) + Material3; `dev.aarso:hyle`
+- **Stack.** Kotlin 2.1.0 (jvmTarget 17); Jetpack Compose (BOM 2025.05.01) + Material3; `com.asystemofcells:hyle`
   0.2.0, `crash-recovery` 1.4.0, `cell-shell` 0.1.0 via git submodule + `includeBuild`; Gradle 8.14.3,
   AGP 8.9.1 (pinned to Hyle's); Coil 3.5.0; ML Kit bundled face/label/OCR; MediaPipe tasks-vision;
   MapLibre and OkHttp 5 (connect only); six files defining `SQLiteOpenHelper` databases, 18
@@ -119,7 +119,7 @@ This repo has no `CLAUDE.md`; its rules live in `docs/handoff/MASTER-PLAN.md` §
   model gets a `docs/MODEL_LICENSES.md` row first. Neither file exists yet; WP1.9 creates the CI checks.
 - **Toolchain lockstep** (TRAPS #2, #3, #4, #6; MASTER §0.2 #7): AGP, Gradle, Kotlin match `hyle-design-system` and `shared-libraries`
   exactly; only WP1.1 bumps them; submodule changes go through their own repos as merge commits, never squash; the explicit
-  `dependencySubstitution` for `dev.aarso:hyle` is load-bearing. P0B #2: do not edit the submodules from here. Program OQ-17 owns the pin.
+  `dependencySubstitution` for `com.asystemofcells:hyle` is load-bearing. P0B #2: do not edit the submodules from here. Program OQ-17 owns the pin.
   (MASTER §0.2 says all P0B §0.2 rules still apply, which read literally would forbid WP1.1's bump and new dependencies; this plan reads
   P0B #1 and #3 as superseded for Phase 1 onward by MASTER §0.2 #2 and #7. Q7 asks the owner to confirm.)
 - **Data safety** (MASTER §0.2 #4; TRAPS #1, #7, #8, #17, #35): no path deletes or overwrites an original except an explicit, confirmed

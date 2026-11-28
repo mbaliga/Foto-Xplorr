@@ -8,7 +8,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.unit.dp
-import dev.aarso.cellshell.SpatialMotion
+import com.asystemofcells.cellshell.SpatialMotion
 import java.io.File
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
@@ -41,8 +41,8 @@ class ShellEdgesTest {
         // when the source cannot be found: a skipped guard is the same as no guard, and the
         // library is a submodule of this repository, so a checkout without it is the problem.
         val source = listOf(
-            File("../shared-libraries/cell-shell/src/main/kotlin/dev/aarso/cellshell/SpatialShell.kt"),
-            File("shared-libraries/cell-shell/src/main/kotlin/dev/aarso/cellshell/SpatialShell.kt"),
+            File("../shared-libraries/cell-shell/src/main/kotlin/com/asystemofcells/cellshell/SpatialShell.kt"),
+            File("shared-libraries/cell-shell/src/main/kotlin/com/asystemofcells/cellshell/SpatialShell.kt"),
         ).firstOrNull { it.isFile }
         assertNotNull("the shell's source (a submodule) is not checked out where the tests run from", source)
         val declared = Regex("""private const val EDGE_DP = (\d+(?:\.\d+)?)f""").find(source!!.readText())

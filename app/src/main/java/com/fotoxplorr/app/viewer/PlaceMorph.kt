@@ -2,8 +2,8 @@ package com.fotoxplorr.app.viewer
 
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
-import dev.aarso.cellshell.SpatialMotion
-import dev.aarso.cellshell.parkDistance
+import com.asystemofcells.cellshell.SpatialMotion
+import com.asystemofcells.cellshell.parkDistance
 import java.util.Locale
 import kotlin.math.abs
 import kotlin.math.cos
@@ -56,7 +56,7 @@ object PlaceMorph {
      * pixel of pull and slams it into the pin at the last. Easing both ends makes the thumbnail
      * look like it departs and arrives.
      *
-     * Deliberately not [dev.aarso.cellshell.SpatialMotion.settleSpec]: that governs where the
+     * Deliberately not [com.asystemofcells.cellshell.SpatialMotion.settleSpec]: that governs where the
      * room lands when the finger lifts, and is an animation over time. This is a mapping over
      * *position*, and has to hold perfectly still under a stationary finger mid-drag.
      */
