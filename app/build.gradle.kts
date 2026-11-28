@@ -19,12 +19,27 @@ android {
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
+    // Release signing comes from the environment only (CI secrets / your shell); never from the repo.
+    // Without FOTOZ_KEYSTORE_PATH the release build is signed as before (or unsigned).
+    val uploadKsPath = System.getenv("FOTOZ_KEYSTORE_PATH")
+    signingConfigs {
+        if (!uploadKsPath.isNullOrBlank()) {
+            create("upload") {
+                storeFile = file(uploadKsPath)
+                storePassword = System.getenv("FOTOZ_KEYSTORE_PASSWORD")
+                keyAlias = System.getenv("FOTOZ_KEY_ALIAS")
+                keyPassword = System.getenv("FOTOZ_KEY_PASSWORD")
+            }
+        }
+    }
+
     buildTypes {
         debug {
             applicationIdSuffix = ".debug"
             versionNameSuffix = "-debug"
         }
         release {
+            signingConfigs.findByName("upload")?.let { signingConfig = it }
             isMinifyEnabled = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
         }
