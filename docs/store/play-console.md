@@ -4,7 +4,7 @@
 
 | | |
 |---|---|
-| applicationId | `com.fotoxplorr.app` |
+| applicationId | `com.asoc.fotoz` |
 | Version at time of writing | `0.3.0-ai-spatial` (versionCode `3`) |
 | Category | **Tools** (Photography is also defensible; Tools matches the house pattern for local-first managers) |
 | Tags | gallery, photos, offline, local first, albums, privacy |

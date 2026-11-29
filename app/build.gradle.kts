@@ -11,7 +11,7 @@ android {
     compileSdk = 36
 
     defaultConfig {
-        applicationId = "com.fotoxplorr.app"
+        applicationId = "com.asoc.fotoz"
         minSdk = 26
         targetSdk = 36
         versionCode = 3

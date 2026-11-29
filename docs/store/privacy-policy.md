@@ -5,7 +5,7 @@
 
 **Last updated: 29 August 2026**
 
-Fotoz is a photo gallery for Android (package `com.fotoxplorr.app`), made by
+Fotoz is a photo gallery for Android (package `com.asoc.fotoz`), made by
 A System of Cells. It can see every photo on your phone, so this policy is specific
 about what it does with them.
 

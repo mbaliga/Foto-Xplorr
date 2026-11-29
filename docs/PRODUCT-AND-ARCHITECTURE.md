@@ -6,7 +6,7 @@ bundled ML Kit models, and no image ever leaves the phone unless the user explic
 The one network-capable feature (remote AI) is opt-in, off by default, and requires the user to
 supply their own provider key.
 
-- **Package**: `com.fotoxplorr.app` (debug builds: `com.fotoxplorr.app.debug`)
+- **applicationId**: `com.asoc.fotoz` (debug builds: `com.asoc.fotoz.debug`); Kotlin package `com.fotoxplorr.app`
 - **UI**: Jetpack Compose, Material 3 for controls, `dev.aarso:hyle` for design tokens
 - **Navigation**: `dev.aarso:cell-shell` — the constellation's shared spatial shell
 - **Reliability**: `dev.aarso:crash-recovery` — device-only crash capture and recovery screen
