@@ -1,17 +1,17 @@
-# Privacy Policy — Foto Xplorr
+# Privacy Policy — Fotoz
 
 > **This is the working copy, not the hosted one.** The URL Play Console points at
 > is **https://asystemofcells.com/fotoxplorr/privacy**. Keep the two in sync by hand.
 
 **Last updated: 29 August 2026**
 
-Foto Xplorr is a photo gallery for Android (package `com.fotoxplorr.app`), made by
+Fotoz is a photo gallery for Android (package `com.fotoxplorr.app`), made by
 A System of Cells. It can see every photo on your phone, so this policy is specific
 about what it does with them.
 
 ## The short version
 
-Foto Xplorr has no accounts, no advertising, no analytics and no tracking. **Your
+Fotoz has no accounts, no advertising, no analytics and no tracking. **Your
 photos are never uploaded.** We operate no servers and receive nothing from the app.
 
 ## What the app collects
@@ -61,7 +61,7 @@ HTTPS, under **that provider's** privacy policy.
 ## What is stored, and where
 
 Your tags, favourites, archive state, sensitive flags, collections and settings are
-stored in the app's private storage on your device. Uninstalling Foto Xplorr
+stored in the app's private storage on your device. Uninstalling Fotoz
 deletes all of it. Your actual photos are untouched by an uninstall; they were never
 the app's to begin with.
 
@@ -75,7 +75,7 @@ the app's to begin with.
 
 ## Children
 
-Foto Xplorr is not directed at children and collects no personal information from
+Fotoz is not directed at children and collects no personal information from
 anyone, including children.
 
 ## Changes
@@ -85,5 +85,5 @@ revised policy is published at this same URL.
 
 ## Contact
 
-Foto Xplorr is made by **A System of Cells**. Questions about this policy or the
+Fotoz is made by **A System of Cells**. Questions about this policy or the
 app: fotoxplorr@asystemofcells.com

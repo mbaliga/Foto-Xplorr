@@ -33,4 +33,4 @@ QUIET BY DESIGN
 • Face grouping and similarity work locally if you use them.
 • Optional AI features are bring-your-own-key and off unless you set them up.
 
-Foto Xplorr is open source.
+Fotoz is open source.

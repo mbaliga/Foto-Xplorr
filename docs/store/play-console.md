@@ -1,4 +1,4 @@
-# Foto Xplorr — Play Console answer sheet
+# Fotoz — Play Console answer sheet
 
 > Only the **deltas** from `Personal-Tracker/store/HOUSE_DEFAULTS.md`.
 
@@ -14,7 +14,7 @@
 
 > **Spelling settled here.** `NAMES.md` flagged that branches spell it "Foto Xlorr"
 > in places and asked for a decision before any store listing. This sheet settles on
-> **Foto Xplorr**, two words, matching the README and the applicationId. Update
+> **Fotoz**, two words, matching the README and the applicationId. Update
 > `NAMES.md` to match.
 >
 > Also: `main` is bare. The app lives on stacked PRs #3 and #4, and #4 is CI red.
