@@ -115,8 +115,8 @@ class HyleOnOffSemanticsTest {
     }
 
     @Test
-    fun `the touch target is the shared 52dp control height`() {
+    fun `the touch target is the shared control height (the field height)`() {
         onBlack { RoomToggle(checked = false, onCheckedChange = {}) }
-        compose.onNode(isToggleable()).assertTouchHeightIsEqualTo(52.dp)
+        compose.onNode(isToggleable()).assertTouchHeightIsEqualTo(dev.aarso.hyle.component.HyleControlHeight)
     }
 }
