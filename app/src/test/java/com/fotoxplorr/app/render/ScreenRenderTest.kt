@@ -312,15 +312,15 @@ class SurfaceRenderTest {
                         verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(28.dp),
                         horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally,
                     ) {
-                        com.fotoxplorr.app.hyle.HyleToggle(checked = false, onCheckedChange = {})
-                        com.fotoxplorr.app.hyle.HyleToggle(checked = true, onCheckedChange = {})
-                        com.fotoxplorr.app.hyle.HyleToggle(
-                            checked = false, onCheckedChange = {}, glyphs = '#' to '*',
+                        com.asystemofcells.hyle.component.HyleOnOffToggle(checked = false, onCheckedChange = {})
+                        com.asystemofcells.hyle.component.HyleOnOffToggle(checked = true, onCheckedChange = {})
+                        com.asystemofcells.hyle.component.HyleOnOffToggle(
+                            checked = false, onCheckedChange = {},
                         )
-                        com.fotoxplorr.app.hyle.HyleToggle(
-                            checked = true, onCheckedChange = {}, glyphs = '#' to '*',
+                        com.asystemofcells.hyle.component.HyleOnOffToggle(
+                            checked = true, onCheckedChange = {},
                         )
-                        com.fotoxplorr.app.hyle.HyleToggle(
+                        com.asystemofcells.hyle.component.HyleOnOffToggle(
                             checked = false, onCheckedChange = {}, enabled = false,
                         )
                     }
@@ -348,14 +348,14 @@ class SurfaceRenderTest {
                 androidx.compose.foundation.layout.Row(
                     horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(20.dp),
                 ) {
-                    com.fotoxplorr.app.hyle.HyleToggle(checked = true, onCheckedChange = {})
-                    com.fotoxplorr.app.hyle.HyleToggle(checked = false, onCheckedChange = {})
+                    com.asystemofcells.hyle.component.HyleOnOffToggle(checked = true, onCheckedChange = {})
+                    com.asystemofcells.hyle.component.HyleOnOffToggle(checked = false, onCheckedChange = {})
                 }
                 androidx.compose.foundation.layout.Row(
                     horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(20.dp),
                 ) {
-                    com.fotoxplorr.app.hyle.HyleToggle(checked = true, onCheckedChange = {}, enabled = false)
-                    com.fotoxplorr.app.hyle.HyleToggle(checked = false, onCheckedChange = {}, enabled = false)
+                    com.asystemofcells.hyle.component.HyleOnOffToggle(checked = true, onCheckedChange = {}, enabled = false)
+                    com.asystemofcells.hyle.component.HyleOnOffToggle(checked = false, onCheckedChange = {}, enabled = false)
                 }
                 com.fotoxplorr.app.ui.RoomRow(
                     label = "Filmstrip",
@@ -382,41 +382,55 @@ class SurfaceRenderTest {
                             .padding(horizontal = 20.dp),
                         verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(18.dp),
                     ) {
-                        com.fotoxplorr.app.hyle.HyleField(
-                            style = com.fotoxplorr.app.hyle.HyleFieldStyle(error = true),
-                        ) { FieldLabel("Error / Invalid Input (Not Selected)") }
-                        com.fotoxplorr.app.hyle.HyleField(
-                            style = com.fotoxplorr.app.hyle.HyleFieldStyle(error = true, focused = true, mandatory = true),
-                        ) { FieldLabel("Error / Invalid Input & Mandatory (Selected)") }
-                        com.fotoxplorr.app.hyle.HyleField(
-                            style = com.fotoxplorr.app.hyle.HyleFieldStyle(error = true, focused = true),
-                        ) { FieldLabel("Error / Invalid Input (Selected)") }
-                        com.fotoxplorr.app.hyle.HyleField(
-                            style = com.fotoxplorr.app.hyle.HyleFieldStyle(focused = true, mandatory = true),
-                        ) { FieldLabel("Selected & Mandatory") }
-                        com.fotoxplorr.app.hyle.HyleField(
-                            style = com.fotoxplorr.app.hyle.HyleFieldStyle(focused = true),
-                        ) { FieldLabel("Selected") }
-                        com.fotoxplorr.app.hyle.HyleField(
-                            style = com.fotoxplorr.app.hyle.HyleFieldStyle(),
-                        ) { FieldLabel("Not Selected") }
-                        com.fotoxplorr.app.hyle.HyleField(
-                            style = com.fotoxplorr.app.hyle.HyleFieldStyle(enabled = false),
-                        ) { FieldLabel("Disabled", faint = true) }
+                        com.fotoxplorr.app.hyle.HyleTextField(
+                            value = "Entry here",
+                            onValueChange = {},
+                            label = "Error / Invalid Input (Not Selected)",
+                            error = true,
+                        )
+                        com.fotoxplorr.app.hyle.HyleTextField(
+                            value = "Entry here",
+                            onValueChange = {},
+                            label = "Error / Invalid Input & Mandatory (Selected)",
+                            error = true,
+                            mandatory = true,
+                        )
+                        com.fotoxplorr.app.hyle.HyleTextField(
+                            value = "Entry here",
+                            onValueChange = {},
+                            label = "Error / Invalid Input (Selected)",
+                            error = true,
+                        )
+                        com.fotoxplorr.app.hyle.HyleTextField(
+                            value = "Entry here",
+                            onValueChange = {},
+                            label = "Selected & Mandatory",
+                            mandatory = true,
+                        )
+                        com.fotoxplorr.app.hyle.HyleTextField(
+                            value = "Entry here",
+                            onValueChange = {},
+                            label = "Selected",
+                        )
+                        com.fotoxplorr.app.hyle.HyleTextField(
+                            value = "Entry here",
+                            onValueChange = {},
+                            label = "Not Selected",
+                        )
+                        com.fotoxplorr.app.hyle.HyleTextField(
+                            value = "Entry here",
+                            onValueChange = {},
+                            label = "Disabled",
+                            enabled = false,
+                        )
                         com.fotoxplorr.app.hyle.HyleTextField(
                             value = "sunset at the coast",
                             onValueChange = {},
-                            leading = {
-                                Icon(Icons.Outlined.Search, contentDescription = null, tint = Color(0xFF3A3A44))
-                            },
                         )
                         com.fotoxplorr.app.hyle.HyleTextField(
                             value = "",
                             onValueChange = {},
                             placeholder = "Search names, albums, types and tags",
-                            leading = {
-                                Icon(Icons.Outlined.Search, contentDescription = null, tint = Color(0xFF3A3A44))
-                            },
                         )
                     }
                 }

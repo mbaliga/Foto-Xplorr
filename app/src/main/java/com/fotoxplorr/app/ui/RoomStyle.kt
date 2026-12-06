@@ -241,7 +241,7 @@ fun RoomToggle(
     enabled: Boolean = true,
     description: String? = null,
 ) {
-    com.fotoxplorr.app.hyle.HyleToggle(
+    com.asystemofcells.hyle.component.HyleOnOffToggle(
         checked = checked,
         onCheckedChange = onCheckedChange,
         enabled = enabled,

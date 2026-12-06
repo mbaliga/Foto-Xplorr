@@ -30,7 +30,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.fotoxplorr.app.curate.ArchiveAdvisor.ArchiveReasonCategory
 import com.fotoxplorr.app.curate.ArchiveAdvisor.ArchiveSuggestion
-import com.fotoxplorr.app.hyle.HyleToggle
+import com.asystemofcells.hyle.component.HyleOnOffToggle
 import com.fotoxplorr.app.media.MediaAsset
 import com.fotoxplorr.app.media.MediaImage
 import com.fotoxplorr.app.ui.HyleGrotesk
@@ -203,7 +203,7 @@ private fun ReviewRow(
                 RowAction(label = "Reject", emphasised = false, onClick = onReject)
             }
         }
-        HyleToggle(
+        HyleOnOffToggle(
             checked = selected,
             onCheckedChange = onSelectedChange,
             description = "Include ${item.asset.displayName} in the next batch archive",
