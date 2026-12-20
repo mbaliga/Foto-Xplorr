@@ -92,7 +92,8 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
-import com.fotoxplorr.app.adaptive.PINCH_STEP_THRESHOLD
+import com.asystemofcells.zoomladder.PinchDirection
+import com.asystemofcells.zoomladder.resolvePinchDirection
 import com.fotoxplorr.app.composite.CompositeViewerLayer
 import com.fotoxplorr.app.composite.MotionClipCache
 import com.fotoxplorr.app.composite.StereoScreen
@@ -1011,8 +1012,8 @@ fun ViewerScreen(
                         onPinch = { direction ->
                             if (!viewerMode.ownsScreen) {
                                 when (direction) {
-                                    PinchDirection.IN -> shell.open(RoomGeography.Details)
-                                    PinchDirection.OUT -> shell.open(RoomGeography.Actions)
+                                    PinchDirection.TOGETHER -> shell.open(RoomGeography.Details)
+                                    PinchDirection.APART -> shell.open(RoomGeography.Actions)
                                 }
                             }
                         },
@@ -1513,7 +1514,7 @@ private fun roomSlot(available: Boolean, content: @Composable () -> Unit): (@Com
  * @param onPage forward = true means "next photo".
  * @param onPinch PANEL_SHORTCUTS only -- called at most once per gesture, at its end, with the
  *   pinch's net direction. Never called for OPTICAL_ZOOM, and never called at all for a pinch too
- *   small to cross [resolvePinchDirection]'s own threshold.
+ *   small to cross the shared [resolvePinchDirection]'s threshold.
  */
 internal suspend fun PointerInputScope.detectViewerGestures(
     scaleProvider: () -> Float,
@@ -1533,9 +1534,8 @@ internal suspend fun PointerInputScope.detectViewerGestures(
         var pagingTravel = 0f
         // Accumulated ln(zoomChange) across every frame this gesture has had 2+ fingers down --
         // PANEL_SHORTCUTS only, read once at the gesture's end via [resolvePinchDirection]. Log
-        // scale for the same reason [com.fotoxplorr.app.adaptive.pinchStep] uses it: sums
-        // exactly across many frames where multiplying the raw ratios would drift under float
-        // rounding.
+        // scale for the same reason the shared zoom ladder uses it: sums exactly across many
+        // frames where multiplying the raw ratios would drift under float rounding.
         var panelPinchLog = 0f
         val slop = viewConfiguration.touchSlop
 
@@ -1598,31 +1598,11 @@ internal suspend fun PointerInputScope.detectViewerGestures(
     }
 }
 
-/** Which panel a [ViewerPinchMode.PANEL_SHORTCUTS] pinch opens. */
-internal enum class PinchDirection { IN, OUT }
-
-/**
- * Resolves one whole PANEL_SHORTCUTS gesture's accumulated log-scale pinch into a direction, or
- * null if it never crossed [threshold] either way -- pure, so this judgement call can be checked
- * without a live gesture, the same split [com.fotoxplorr.app.adaptive.pinchStep] makes
- * between its own pure arithmetic and the pointer-input code that feeds it.
- *
- * Reuses [PINCH_STEP_THRESHOLD] rather than inventing a second "how much pinch counts as
- * deliberate, not twitchy" number for what is, underneath, the exact same judgement call the
- * gallery's own zoom rungs already make -- see that constant's own doc for the reasoning.
- *
- * Negative accumulated log (fingers moved together, net, across the gesture) is
- * [PinchDirection.IN] -- the owner's own naming, and the plain-English one: pinching your fingers
- * together IS "pinch in". Positive (fingers spread apart) is [PinchDirection.OUT].
- */
-internal fun resolvePinchDirection(
-    accumulatedLogZoom: Float,
-    threshold: Float = PINCH_STEP_THRESHOLD,
-): PinchDirection? = when {
-    accumulatedLogZoom <= -threshold -> PinchDirection.IN
-    accumulatedLogZoom >= threshold -> PinchDirection.OUT
-    else -> null
-}
+// Which panel a [ViewerPinchMode.PANEL_SHORTCUTS] pinch opens is judged by the shared zoom ladder's
+// `resolvePinchDirection` (com.asystemofcells:zoom-ladder), on the same 0.22 log-scale threshold as
+// every pinch in the constellation. Fingers TOGETHER (net negative log) is what this screen used to
+// call "pinch IN" (the details); APART is the old "OUT" (the actions). The shared names say what the
+// fingers did, because people use "pinch in" and "pinch out" for both motions.
 
 /**
  * Squares a free rotation up to the nearest quarter turn, normalised to 0/90/180/270.

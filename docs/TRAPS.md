@@ -823,6 +823,12 @@ step. The pinch detector reads the pointer count itself and consumes only with t
 Ctrl wheel tick, so one-finger scroll and tile gestures pass through (the stock transform detector
 eats them).
 
+Since 2026-12 the arithmetic and the detector are the constellation's shared ones, not Fotoz's own:
+`GALLERY_ZOOM_LADDER` is a `com.asystemofcells:zoom-ladder` `ZoomLadder` (index = rung - 1, so the
+stored `gridZoomRung` did not change), and `gridZoomGestures` is cell-shell's `pinchLadderGestures`
+over `GridChromeBridge.pinchBridge`. Change the step, the ends or the detector in Shared-Libraries-asoc
+(Fylz and the music player feel it too), not with a local copy here.
+
 A `LazyGrid` keeps its scroll position across a layout change by the KEY of the first visible item,
 and if that key is gone it falls back to the SAME NUMERIC INDEX. A photo key (its id) exists in every
 layout; a month header's does not once the headers go (Stamps to columns, or Stamps with months to

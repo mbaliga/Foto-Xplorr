@@ -167,9 +167,10 @@ import com.fotoxplorr.app.adaptive.galleryShortcutFor
 import com.fotoxplorr.app.adaptive.navRailPresentation
 import com.fotoxplorr.app.adaptive.ZOOM_RUNG_LAST_GRID
 import com.fotoxplorr.app.adaptive.ZOOM_RUNG_STAMPS
-import com.fotoxplorr.app.adaptive.pinchStep
-import com.fotoxplorr.app.adaptive.stepRung
-import com.fotoxplorr.app.adaptive.wrapRung
+import com.fotoxplorr.app.adaptive.galleryPinch
+import com.fotoxplorr.app.adaptive.galleryStep
+import com.fotoxplorr.app.adaptive.galleryWrapOut
+import com.fotoxplorr.app.adaptive.zoomRungAt
 import com.fotoxplorr.app.adaptive.zoomRungLabel
 import com.fotoxplorr.app.adaptive.windowSizeClassOf
 import androidx.compose.foundation.focusable
@@ -605,9 +606,9 @@ private fun GalleryBrowser(
     // [zoomRung] is the LIVE rung, stepped by a pinch as it goes; the stored preference only
     // follows when the gesture settles or a button is pressed (see onZoomEnd below), so a pinch
     // is not a SharedPreferences write per step. [zoomResidual] is the sub-rung motion
-    // [pinchStep] has not yet spent: it has to survive between gesture frames rather than reset
-    // on each one. Seeded from the stored rung so a pinch continues from wherever the grid
-    // density already was.
+    // [galleryPinch] (the shared ladder) has not yet spent: it has to survive between gesture
+    // frames rather than reset on each one. Seeded from the stored rung so a pinch continues from
+    // wherever the grid density already was.
     var zoomRung by remember { mutableIntStateOf(state.preferences.gridZoomRung) }
     var zoomResidual by remember { mutableFloatStateOf(0f) }
     // A change made elsewhere (the Zoom steppers in the view options and in Settings) arrives as
@@ -1157,8 +1158,8 @@ private fun GalleryBrowser(
     // not re-providing a new instance -- is what keeps this cheap: the 22k-tile grid below reads
     // the field, not the identity of the bridge that holds it.
     chromeBridge.onZoom = { scaleFactor ->
-        val step = pinchStep(zoomRung, zoomResidual, scaleFactor, maxRung = maxZoomRung)
-        zoomRung = step.rung
+        val step = galleryPinch(zoomRung, zoomResidual, scaleFactor, maxRung = maxZoomRung)
+        zoomRung = zoomRungAt(step.index)
         zoomResidual = step.residual
     }
     // The pinch (or the wheel) has settled: now, not on every step, the rung is stored, and the
@@ -1170,7 +1171,7 @@ private fun GalleryBrowser(
     }
     // A step with no gesture behind it (Ctrl +/-, a screen reader's zoom actions): stored at once.
     chromeBridge.onZoomStep = { delta ->
-        val next = stepRung(zoomRung, delta, maxZoomRung)
+        val next = galleryStep(zoomRung, delta, maxZoomRung)
         zoomRung = next
         zoomResidual = 0f
         if (next != state.preferences.gridZoomRung) actions.onSetGridZoomRung(next)
@@ -1921,7 +1922,7 @@ private fun GalleryBrowser(
                         // The one way to zoom without a gesture: a stepper that wraps from the
                         // stamps back to one column, since a button has no way to go back with.
                         val toggleDensity: () -> Unit = {
-                            val next = wrapRung(activeRung, maxZoomRung)
+                            val next = galleryWrapOut(activeRung, maxZoomRung)
                             zoomRung = next
                             zoomResidual = 0f
                             actions.onSetGridZoomRung(next)
