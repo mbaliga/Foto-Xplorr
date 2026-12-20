@@ -348,7 +348,15 @@ dependencies {
     // word-wheel rail and the Niagara-style edge scrubber. Shared rather than local because
     // the owner asked for one navigation feel across every app, and two apps each deriving
     // their own version of it is precisely how that feel drifts apart.
-    implementation("com.asystemofcells:cell-shell:0.1.0")
+    // 0.2.0 adds `Modifier.pinchLadderGestures`, the shared two-finger pinch / Ctrl+wheel detector
+    // the gallery grid now attaches instead of its own copy (MIGRATION-zoom-ladder.md in the
+    // submodule).
+    implementation("com.asystemofcells:cell-shell:0.2.0")
+    // The constellation's one pinch-zoom model (owner, 2026-12-20: "bespoke -> grid -> list ->
+    // detail", shared by Fylz and Fotoz). Pure JVM: the rung arithmetic, thresholds and the
+    // pinch-direction judgement. cell-shell already exposes it as `api`, but it is named here too
+    // because adaptive/GridZoom.kt and the viewer use it directly, not only through the detector.
+    implementation("com.asystemofcells:zoom-ladder:0.1.0")
 
     testImplementation("junit:junit:4.13.2")
     // WS-D: JobRunner's state transitions run real coroutines (progress callbacks, cancellation)

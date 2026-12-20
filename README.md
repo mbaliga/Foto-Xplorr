@@ -133,12 +133,12 @@ git submodule update --init
 ```
 
 It also consumes the constellation's shared libraries (`com.asystemofcells:cell-shell`, the spatial rooms
-shell, and `com.asystemofcells:crash-recovery`) as a second submodule, `shared-libraries/`, from
+shell and the shared pinch detector, `com.asystemofcells:zoom-ladder`, the one pinch-zoom model, and
+`com.asystemofcells:crash-recovery`) as a second submodule, `shared-libraries/`, from
 [Shared-Libraries-asoc](https://github.com/mbaliga/Shared-Libraries-asoc), again through a Gradle
-`includeBuild`. The pin on this branch (`18fc20e`, which adds the two-stage bottom room the actions
-rooms use and the timeline strip's edge) lives on that repo's `claude/friendly-lovelace-06dito` branch, in its PR #17, which must
-be merged **first**, with a merge commit and not a squash (`docs/TRAPS.md` #2), or this app's pin
-points at a commit that no longer exists.
+`includeBuild`. The pin on this branch (`06a6dd0`, which adds `:zoom-ladder` and cell-shell 0.2.0) lives on
+that repo's `claude/zoom-ladder` branch, in its PR #27, which must be merged **first**, with a merge
+commit and not a squash (`docs/TRAPS.md` #2), or this app's pin points at a commit that no longer exists.
 
 `scripts/verify.sh` is the one definition of "builds clean" — CI runs the same script.
 It builds, tests and lints **both flavors** and runs the offline enforcement gates.

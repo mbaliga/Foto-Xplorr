@@ -75,7 +75,6 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.PointerEventType
-import androidx.compose.ui.input.pointer.isCtrlPressed
 import androidx.compose.ui.input.pointer.isSecondaryPressed
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
@@ -91,6 +90,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.window.Dialog
+import com.asystemofcells.cellshell.PinchLadderBridge
+import com.asystemofcells.cellshell.pinchLadderGestures
 import com.fotoxplorr.app.composite.BurstBadge
 import com.fotoxplorr.app.composite.CompositeCopy
 import com.fotoxplorr.app.composite.stackOf
@@ -103,12 +104,6 @@ import com.fotoxplorr.app.organize.MediaCollection
 import com.fotoxplorr.app.spatial.LocalSpatialExperience
 import com.fotoxplorr.core.formats.composite.StackBadge
 import com.fotoxplorr.core.model.MediaId
-import kotlin.math.exp
-import kotlinx.coroutines.Job
-import kotlinx.coroutines.coroutineScope
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.launch
-import kotlin.math.hypot
 import com.fotoxplorr.app.ui.HelpCopy
 
 /**
@@ -175,7 +170,7 @@ enum class MediaContextAction {
  */
 @Stable
 class GridChromeBridge {
-    /** Called with this gesture frame's multiplicative scale change; see `pinchStep`. */
+    /** Called with this gesture frame's multiplicative scale change; see `galleryPinch`. */
     internal var onZoom: (Float) -> Unit = {}
 
     /**
@@ -187,6 +182,19 @@ class GridChromeBridge {
 
     /** One rung out (+1) or in (-1) without a gesture: the screen reader's zoom actions. */
     internal var onZoomStep: (Int) -> Unit = {}
+
+    /**
+     * The shared detector's own bridge ([pinchLadderGestures], cell-shell 0.2.0), forwarding into
+     * [onZoom] / [onZoomEnd] above. Those two stay the screen's interface rather than the shared
+     * bridge's: this class is already the one remembered holder `GalleryScreen` mutates every
+     * recomposition, and the forwarding lambdas read the CURRENT field on every call, so
+     * reassigning [onZoom] needs nothing re-wired here. The fingers' centroid the shared bridge
+     * also reports is not used yet (the grid keeps its place by key, `docs/TRAPS.md` #70).
+     */
+    internal val pinchBridge: PinchLadderBridge = PinchLadderBridge().also { shared ->
+        shared.onScale = { scaleFactor, _ -> onZoom(scaleFactor) }
+        shared.onGestureEnd = { onZoomEnd() }
+    }
     internal var onContextAction: (MediaAsset, MediaContextAction) -> Unit = { _, _ -> }
 
     /**
@@ -242,19 +250,6 @@ class GridChromeBridge {
 
 val LocalGridChromeBridge = staticCompositionLocalOf { GridChromeBridge() }
 
-/** A pinch has to move the fingers at least this many px apart before its spread is trusted as a
- * zoom signal rather than as two fingers landing near-simultaneously at the same point. */
-private const val MIN_PINCH_SPREAD_PX = 8f
-
-/** How much wheel travel (in px, Android's raw `scrollDelta` unit) equals one "unit" of pinch on
- * the same log scale `pinchStep` consumes -- picked so three or four notches of a typical mouse
- * wheel cross [com.fotoxplorr.app.adaptive.PINCH_STEP_THRESHOLD] once, matching how many notches a
- * deliberate density change takes on a touchpad's two-finger pinch. */
-private const val SCROLL_ZOOM_SENSITIVITY = 0.02f
-
-/** A wheel has no "fingers up": this long without a notch is the end of its gesture. */
-private const val SCROLL_ZOOM_SETTLE_MILLIS = 250L
-
 /**
  * Multi-touch pinch and Ctrl+scroll, both folded into [bridge]'s `onZoom` (and `onZoomEnd` when the
  * gesture is over), and nothing else.
@@ -262,73 +257,17 @@ private const val SCROLL_ZOOM_SETTLE_MILLIS = 250L
  * Attached to the ONE grid, so it works at every rung and in both directions: there is no rung
  * that draws something else without it.
  *
- * Hand-rolled rather than `detectTransformGestures` -- the same call `ViewerScreen` already
- * makes for its own gesture, and for the same reason (see its "Zoom, rotate, pan and page"
- * doc): the stock detector consumes every pointer's position change on every frame, ONE finger
- * included, which would eat the touch stream this grid's own vertical scroll and each tile's
- * hand-rolled tap/long-press detector both need. This one reads the pointer count itself and
- * only ever calls `consume()` on a frame with two or more fingers down, or on a Ctrl-held wheel
- * tick -- an un-modified scroll, a one-finger drag, and every tap or long-press pass through
- * completely untouched.
+ * The detector itself is the constellation's shared one, `pinchLadderGestures` in cell-shell 0.2.0,
+ * ported from this file's own former copy (and Fylz's, which was line-for-line the same): Initial
+ * pass; consumes only frames with two or more fingers down once an 8 px spread baseline exists, and
+ * Ctrl-held wheel ticks (0.02 log units per unit of `scrollDelta.y`, settling after 250 ms); one
+ * finger, an unmodified scroll, taps and long-presses pass through untouched -- which is why it is
+ * hand-rolled rather than `detectTransformGestures`, as `ViewerScreen` explains for its own
+ * gesture. One addition over the old copy: a frame whose spread is exactly zero is skipped instead
+ * of handing the ladder a zero scale factor it would throw on.
  */
-internal fun Modifier.gridZoomGestures(bridge: GridChromeBridge): Modifier = pointerInput(Unit) {
-    coroutineScope {
-        val gestureScope = this
-        // The previous frame's average finger-to-centroid distance. Reset to null whenever fewer
-        // than two fingers are down, so the frame that brings the SECOND finger down never reports a
-        // "zoom" against a one-finger baseline that was never a spread measurement at all.
-        var previousSpread: Float? = null
-        // Whether this pinch has reported any zoom yet, so lifting a finger after a plain two-finger
-        // touch (which reported nothing) does not announce an end with no beginning.
-        var pinching = false
-        var wheelSettle: Job? = null
-        awaitPointerEventScope {
-            while (true) {
-                val event = awaitPointerEvent(PointerEventPass.Initial)
-                if (event.type == PointerEventType.Scroll) {
-                    val change = event.changes.firstOrNull()
-                    if (change != null && event.keyboardModifiers.isCtrlPressed) {
-                        change.consume()
-                        val scrollY = change.scrollDelta.y
-                        // A wheel tick is a discrete unit, not a distance -- there is no "previous
-                        // spread" to compare it against, so it maps straight onto the rungs' own
-                        // log scale instead of being folded through a spread ratio like a pinch is.
-                        if (scrollY != 0f) {
-                            bridge.onZoom(exp(-scrollY * SCROLL_ZOOM_SENSITIVITY))
-                            wheelSettle?.cancel()
-                            wheelSettle = gestureScope.launch {
-                                delay(SCROLL_ZOOM_SETTLE_MILLIS)
-                                bridge.onZoomEnd()
-                            }
-                        }
-                    }
-                    continue
-                }
-                val pressed = event.changes.filter { it.pressed }
-                if (pressed.size < 2) {
-                    previousSpread = null
-                    if (pinching) {
-                        pinching = false
-                        bridge.onZoomEnd()
-                    }
-                    continue
-                }
-                val centroidX = pressed.sumOf { it.position.x.toDouble() }.toFloat() / pressed.size
-                val centroidY = pressed.sumOf { it.position.y.toDouble() }.toFloat() / pressed.size
-                val spread = pressed.sumOf {
-                    hypot((it.position.x - centroidX).toDouble(), (it.position.y - centroidY).toDouble())
-                }.toFloat() / pressed.size
-                val previous = previousSpread
-                if (previous != null && previous > MIN_PINCH_SPREAD_PX) {
-                    pressed.forEach { it.consume() }
-                    pinching = true
-                    bridge.onZoom(spread / previous)
-                }
-                previousSpread = spread
-            }
-        }
-    }
-}
+internal fun Modifier.gridZoomGestures(bridge: GridChromeBridge): Modifier =
+    pinchLadderGestures(bridge.pinchBridge)
 
 /**
  * The plain grid the photo picker uses, and the masonry layout of the main gallery. The everyday

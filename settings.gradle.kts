@@ -79,7 +79,7 @@ includeBuild("hyle-design-system") {
 }
 
 // Shared constellation libraries (com.asystemofcells:crash-recovery, com.asystemofcells:cell-shell,
-// com.asystemofcells:search-core), pulled in by
+// com.asystemofcells:search-core, com.asystemofcells:zoom-ladder), pulled in by
 // the same sanctioned mechanism as Hyle (D-A): git submodule + Gradle includeBuild. Gradle
 // substitutes those coordinates with this build's projects, so no Maven registry is involved.
 //

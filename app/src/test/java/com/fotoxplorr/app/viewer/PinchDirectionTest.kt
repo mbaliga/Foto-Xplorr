@@ -1,6 +1,8 @@
 package com.fotoxplorr.app.viewer
 
-import com.fotoxplorr.app.adaptive.PINCH_STEP_THRESHOLD
+import com.asystemofcells.zoomladder.PINCH_STEP_THRESHOLD
+import com.asystemofcells.zoomladder.PinchDirection
+import com.asystemofcells.zoomladder.resolvePinchDirection
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
@@ -10,23 +12,23 @@ import kotlin.math.ln
  * [ViewerPinchMode.PANEL_SHORTCUTS]'s own judgement call: once a whole gesture's log-scale pinch
  * is in, which panel (if any) it means.
  *
- * Pure, like [SnapRotationTest] and [com.fotoxplorr.app.adaptive.GridZoomTest] beside it
- * -- the actual pointer-input loop this feeds is not independently exercised here (see
- * `detectViewerGestures`'s own doc: it needs a live `PointerInputScope`, the same reason no test
- * in this codebase drives that detector directly), but the one decision worth pinning without a
- * device is checked directly: which sign, and how much of it, means which direction.
+ * The judgement itself now lives in the shared zoom ladder (`com.asystemofcells:zoom-ladder`, whose
+ * own `PinchTest` covers it in full). This keeps the few cases the viewer depends on pinned HERE,
+ * so a change to the shared rule that would swap which panel a pinch opens fails in this repo too:
+ * fingers together (the old "pinch IN") open the details, fingers apart (the old "OUT") the actions.
+ * The pointer-input loop that feeds it is not exercised (see `detectViewerGestures`'s own doc).
  */
 class PinchDirectionTest {
 
     @Test
-    fun `fingers moved together nets a negative log and means pinch IN`() {
+    fun `fingers moved together nets a negative log and means TOGETHER, the details panel`() {
         // ln(0.5) is well past the threshold in the negative direction.
-        assertEquals(PinchDirection.IN, resolvePinchDirection(ln(0.5f)))
+        assertEquals(PinchDirection.TOGETHER, resolvePinchDirection(ln(0.5f)))
     }
 
     @Test
-    fun `fingers spread apart nets a positive log and means pinch OUT`() {
-        assertEquals(PinchDirection.OUT, resolvePinchDirection(ln(2f)))
+    fun `fingers spread apart nets a positive log and means APART, the actions panel`() {
+        assertEquals(PinchDirection.APART, resolvePinchDirection(ln(2f)))
     }
 
     @Test
@@ -38,14 +40,12 @@ class PinchDirectionTest {
 
     @Test
     fun `crossing the threshold exactly counts, in both directions`() {
-        assertEquals(PinchDirection.OUT, resolvePinchDirection(PINCH_STEP_THRESHOLD))
-        assertEquals(PinchDirection.IN, resolvePinchDirection(-PINCH_STEP_THRESHOLD))
+        assertEquals(PinchDirection.APART, resolvePinchDirection(PINCH_STEP_THRESHOLD))
+        assertEquals(PinchDirection.TOGETHER, resolvePinchDirection(-PINCH_STEP_THRESHOLD))
     }
 
     @Test
-    fun `a custom threshold is honoured instead of the default`() {
-        assertNull(resolvePinchDirection(0.05f, threshold = 0.1f))
-        assertEquals(PinchDirection.OUT, resolvePinchDirection(0.2f, threshold = 0.1f))
-        assertEquals(PinchDirection.IN, resolvePinchDirection(-0.2f, threshold = 0.1f))
+    fun `the viewer's threshold is the gallery's, unchanged at 0_22`() {
+        assertEquals(0.22f, PINCH_STEP_THRESHOLD, 0f)
     }
 }
