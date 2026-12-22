@@ -169,6 +169,7 @@ void LibraryController::setShowVideos(bool v)
     emit showVideosChanged();
     refreshFolders();
     reloadCurrent();
+    emit viewChanged();
 }
 
 QString LibraryController::defaultPicturesPath() const

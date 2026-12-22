@@ -96,6 +96,12 @@ Item {
             onWheel: function (e) { view.resize(e.angleDelta.y > 0 ? 1.12 : 1 / 1.12) }
         }
     }
+    // Another album: the list drops every line it holds. Left to itself it keeps some for good, as ghosts under the new
+    // album, when changes it has not drawn yet are waiting (photos trashed, then another album opened at once).
+    Connections {
+        target: Library
+        function onViewChanged() { list.model = null; list.model = Library.timeline }
+    }
     property var videoFrames: null
 
     PinchHandler {

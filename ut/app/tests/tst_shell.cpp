@@ -396,6 +396,26 @@ private slots:
         QTRY_COMPARE(lines(), 4);
         QTest::qWait(200);
         QCOMPARE(lines(), 4);
+        // Trash and Undo within one album: no two lines in one place.
+        lib.openAlbum("SCREENSHOTS", "Screenshots");
+        QTRY_VERIFY(lines() > 6);
+        const auto apart = [&shell] {
+            QSet<int> places;
+            for (const QQuickItem *i : shell.item("grid")->property("contentItem").value<QQuickItem *>()->childItems()) {
+                if (!i->isVisible() || !i->property("month").isValid()) continue;
+                if (places.contains(qRound(i->y()))) return false;
+                places.insert(qRound(i->y()));
+            }
+            return true;
+        };
+        for (int round = 0; round < 3; ++round) {
+            QCOMPARE(lib.trash({1001 + round, 1004, 1040}), 3);
+            QTest::qWait(150);
+            QVERIFY(apart());
+            QCOMPARE(lib.undoTrash(), 3);
+            QTest::qWait(150);
+            QVERIFY(apart());
+        }
         QVERIFY2(shell.warnings.isEmpty(), qPrintable(shell.warnings.join("\n")));
         QSettings().clear();
     }

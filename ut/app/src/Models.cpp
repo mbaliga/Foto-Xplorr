@@ -342,8 +342,7 @@ void TimelineModel::setColumns(int n)
     startOver();
 }
 
-// Removes and inserts, never a model reset: a ListView that has changes waiting when a reset comes keeps the old lines on
-// screen for good (photos trashed, then another album opened at once).
+// Removes and inserts, not a model reset, so that a view keeps its place when only the columns change.
 void TimelineModel::startOver()
 {
     if (!m_rows.isEmpty()) {
