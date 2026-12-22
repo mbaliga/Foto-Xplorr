@@ -56,6 +56,12 @@ int main(int argc, char *argv[])
     QCoreApplication::setApplicationName(QStringLiteral("fotoz.mbaliga"));  // = click package name: XDG dirs are per-package under confinement
 #endif
     QCoreApplication::setApplicationVersion(QStringLiteral(FOTOZ_VERSION));
+#ifndef FOTOZ_DESKTOP
+    // Lomiri says how large things should be in GRID_UNIT_PX, where 8 is an ordinary screen. An app not made of its own
+    // components has to take that up itself, before Qt starts, or it is drawn tiny.
+    const double unit = qEnvironmentVariable("GRID_UNIT_PX").toDouble();
+    if (unit > 8 && !qEnvironmentVariableIsSet("QT_SCALE_FACTOR")) qputenv("QT_SCALE_FACTOR", QByteArray::number(unit / 8.0, 'f', 3));
+#endif
 #ifdef Q_OS_MACOS
     // A photo that is only in iCloud Drive stays there: reading it fails instead of downloading it.
     setiopolicy_np(IOPOL_TYPE_VFS_MATERIALIZE_DATALESS_FILES, IOPOL_SCOPE_PROCESS, IOPOL_MATERIALIZE_DATALESS_FILES_OFF);

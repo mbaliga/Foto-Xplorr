@@ -47,7 +47,6 @@ private struct LibraryScreen: View {
     @State private var roomOpen = false
     @State private var showSettings = false
     @State private var searching = false
-    @State private var deleting: [String] = []
     @FocusState private var typing: Bool
 
     var body: some View {

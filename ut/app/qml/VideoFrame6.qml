@@ -11,7 +11,7 @@ Item {
         id: player
         source: grab.source
         videoOutput: output
-        onPositionChanged: if (position > 250 && !timer.running) timer.start()
+        onPositionChanged: function (at) { if (at > 250 && !timer.running) timer.start() }
         onErrorOccurred: grab.gaveUp()
         onMediaStatusChanged: if (mediaStatus === MediaPlayer.EndOfMedia || mediaStatus === MediaPlayer.InvalidMedia) timer.start()
     }

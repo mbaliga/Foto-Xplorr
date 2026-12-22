@@ -299,7 +299,7 @@ final class VideoControl: ObservableObject {
         watcher = p.addPeriodicTimeObserver(forInterval: CMTime(value: 1, timescale: 10), queue: .main) { [weak self] time in
             MainActor.assumeIsolated { self?.at = time.seconds }
         }
-        ended = NotificationCenter.default.addObserver(forName: AVPlayerItem.didPlayToEndTimeNotification, object: p.currentItem, queue: .main) { [weak self] _ in
+        ended = NotificationCenter.default.addObserver(forName: .AVPlayerItemDidPlayToEndTime, object: p.currentItem, queue: .main) { [weak self] _ in
             MainActor.assumeIsolated { self?.playing = false; self?.seek(0) }
         }
         state = p.observe(\.timeControlStatus) { [weak self] p, _ in

@@ -7,14 +7,14 @@ import FotozKit
 /// how iOS opens something in another app. The copies are temporary and are removed when the sheet closes.
 @MainActor
 enum Share {
-    private static var folder: URL { FileManager.default.temporaryDirectory.appendingPathComponent("Share") }
+    nonisolated private static var folder: URL { FileManager.default.temporaryDirectory.appendingPathComponent("Share") }
 
     static func send(_ ids: [String], from store: LibraryStore) {
         let picked = ids.compactMap { store.phAssets[$0] }
         Task {
             try? FileManager.default.removeItem(at: folder)
             try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-            let resources = picked.compactMap(best)
+            let resources = picked.compactMap { best($0) }
             let names = Wording.shareNames(resources.map(\.originalFilename))
             var files: [URL] = []
             for (resource, name) in zip(resources, names) {
@@ -36,7 +36,7 @@ enum Share {
         }
     }
 
-    private static func best(_ asset: PHAsset) -> PHAssetResource? {
+    nonisolated private static func best(_ asset: PHAsset) -> PHAssetResource? {
         let all = PHAssetResource.assetResources(for: asset)
         let wanted: [PHAssetResourceType] = asset.mediaType == .video ? [.fullSizeVideo, .video] : [.fullSizePhoto, .photo]
         for type in wanted { if let r = all.first(where: { $0.type == type }) { return r } }

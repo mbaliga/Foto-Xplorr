@@ -3,6 +3,8 @@
 // sync -> real Room/SQLite -> real query pages -> the Qt models -> the QML shell.
 // Built only when FOTOZ_CORE_LIB is set. Runs on a desktop host (no UT device involved).
 #include "harness.h"
+#include <QDirIterator>
+#include <QSet>
 #include <QGuiApplication>
 #include <QBuffer>
 #include <QDataStream>
@@ -314,6 +316,42 @@ private slots:
         QSettings().clear();
     }
 
+    // Needs a window system with graphics (FOTOZ_ONSCREEN) and a video of a few colourful seconds (FOTOZ_VIDEO).
+    void aVideoPlaysAndGetsATile() {
+        const QString clip = qEnvironmentVariable("FOTOZ_VIDEO");
+        if (qEnvironmentVariableIsEmpty("FOTOZ_ONSCREEN") || clip.isEmpty()) QSKIP("FOTOZ_ONSCREEN and FOTOZ_VIDEO not set");
+        QSettings().clear();
+        const QString folder = m_tmp.filePath("films");
+        QVERIFY(QDir().mkpath(folder) && QFile::copy(clip, folder + "/a clip.mp4"));
+        LibraryController lib;
+        QVERIFY(lib.start(REALCORE_PATH, m_tmp.filePath("films.db")));
+        Shell shell(lib, m_tmp.filePath("tiles-films"));
+        QSignalSpy done(&lib, &LibraryController::syncFinished);
+        lib.addFolder(folder);
+        QTRY_VERIFY_WITH_TIMEOUT(done.count() == 1 && !lib.syncing(), 30000);
+        const auto colours = [](const QImage &i) {
+            QSet<QRgb> seen;
+            for (int x = i.width() / 4; x < i.width() * 3 / 4; x += 7) seen.insert(i.pixel(x, i.height() / 2) & 0xf0f0f0);
+            return static_cast<int>(seen.size());
+        };
+        const auto tile = [&] {
+            QDirIterator it(m_tmp.filePath("tiles-films"), {"*.jpg"}, QDir::Files, QDirIterator::Subdirectories);
+            return it.hasNext() ? QImage(it.next()) : QImage();
+        };
+        QTRY_VERIFY_WITH_TIMEOUT(!tile().isNull(), 20000);
+        QVERIFY(colours(tile()) > 3);
+        QVERIFY(QMetaObject::invokeMethod(shell.win, "openViewer", Q_ARG(QVariant, 0)));
+        const auto position = [&]() -> int {
+            QQuickItem *pages = shell.item("viewer");
+            QQuickItem *page = pages ? pages->property("currentItem").value<QQuickItem *>() : nullptr;
+            QObject *player = page ? page->property("player").value<QObject *>() : nullptr;
+            return player ? player->property("position").toInt() : -1;
+        };
+        QTRY_VERIFY_WITH_TIMEOUT(position() > 700, 20000);
+        QVERIFY(colours(shell.win->grabWindow()) > 3);
+        QSettings().clear();
+    }
+
     // Pictures of the real app on real photos, for a person to look at. Off unless FOTOZ_SHOTS names a folder of photos
     // and FOTOZ_SHOTS_OUT a place to put them.
     void pictures() {
@@ -341,6 +379,11 @@ private slots:
         lib.trash({lib.assets()->idAt(0), lib.assets()->idAt(3)});
         lib.openAlbum("TRASH", "Trash");
         shot("5-trash");
+        lib.openAlbum("VIDEOS", "Videos");
+        QVERIFY(QMetaObject::invokeMethod(shell.win, "openViewer", Q_ARG(QVariant, 0)));
+        QTest::qWait(1500);
+        shot("7-video");
+        QMetaObject::invokeMethod(shell.win, "closeViewer");
         lib.showTimeline();
         if (!lib.desktop()) { shell.click("menuButton"); shot("6-room"); return; }
         shell.click("settingsButton");
@@ -350,8 +393,10 @@ private slots:
 
 int main(int argc, char **argv)
 {
-    qputenv("QT_QPA_PLATFORM", "offscreen");
-    qputenv("QT_QUICK_BACKEND", "software");
+    if (qEnvironmentVariableIsEmpty("FOTOZ_ONSCREEN")) {
+        qputenv("QT_QPA_PLATFORM", "offscreen");
+        qputenv("QT_QUICK_BACKEND", "software");
+    }
     QGuiApplication app(argc, argv);
     TstRealCore t;
     return QTest::qExec(&t, argc, argv);

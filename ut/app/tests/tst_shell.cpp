@@ -362,6 +362,33 @@ private slots:
         QSettings().clear();
     }
 
+    // One line on screen for each line there is, when a long album gives way to a short one.
+    void aShorterAlbumLeavesNothingBehind() {
+        QSettings().setValue("sources", QStringList{"/nonexistent"});
+        LibraryController lib;
+        QVERIFY(lib.start(FAKECORE_PATH, m_tmp.filePath("m.db")));
+        lib.setFavorite({1, 4}, true);
+        Shell shell(lib, m_tmp.filePath("tiles"));
+        const auto lines = [&shell] {
+            int n = 0;
+            for (const QQuickItem *i : shell.item("grid")->property("contentItem").value<QQuickItem *>()->childItems())
+                if (i->isVisible() && i->property("month").isValid()) ++n;
+            return n;
+        };
+        lib.openAlbum("SCREENSHOTS", "Screenshots");
+        QTRY_COMPARE(lib.assets()->rowCount(), 1000);
+        QTRY_VERIFY(lines() > 6);
+        QVERIFY(QMetaObject::invokeMethod(shell.win, "openViewer", Q_ARG(QVariant, 1)));
+        QTRY_VERIFY(shell.shows("viewer"));
+        QVERIFY(QMetaObject::invokeMethod(shell.win, "closeViewer"));
+        QTRY_VERIFY(shell.shows("grid"));
+        lib.openAlbum("FAVORITES", "Favourites");
+        QTRY_COMPARE(lib.assets()->rowCount(), 2);
+        QTRY_COMPARE(lines(), 4);                          // two months with one photo each
+        QVERIFY2(shell.warnings.isEmpty(), qPrintable(shell.warnings.join("\n")));
+        QSettings().clear();
+    }
+
     void deletingForGoodAsksFirst() {
         QSettings().setValue("sources", QStringList{"/nonexistent"});
         LibraryController lib;

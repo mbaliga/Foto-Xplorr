@@ -69,7 +69,16 @@ jobs:
             qt6-base-dev qt6-declarative-dev qt6-declarative-dev-tools \
             qml6-module-qtquick qml6-module-qtquick-controls qml6-module-qtquick-layouts qml6-module-qtquick-window \
             qml6-module-qtquick-templates qml6-module-qtquick-dialogs qml6-module-qtqml-workerscript qml6-module-qtmultimedia \
-            gstreamer1.0-plugins-good gstreamer1.0-libav qt6-image-formats-plugins libgl1-mesa-dri
+            gstreamer1.0-plugins-base gstreamer1.0-plugins-good gstreamer1.0-gl gstreamer1.0-libav qt6-image-formats-plugins \
+            libgl1-mesa-dri libegl-mesa0 qt6-qpa-plugins xvfb pulseaudio pulseaudio-utils
+      - name: Made-up photos and a video, for this lane and the others
+        run: python3 desktop/scripts/demo-photos.py "$RUNNER_TEMP/demo" 20
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: fotoz-desktop-demo
+          path: ${{ runner.temp }}/demo
+          retention-days: 3
+          if-no-files-found: error
       - name: The shell's tests against the JVM core
         env:
           QT_QUICK_BACKEND: software
@@ -80,18 +89,23 @@ jobs:
             -DFOTOZ_CORE_LIB="$PWD/build/jvmcore/libfotozcore.so" -DCMAKE_BUILD_TYPE=Release
           cmake --build build/qt6
           ctest --test-dir build/qt6 --output-on-failure
+      - name: A video plays, with a real window and graphics
+        run: |
+          pulseaudio --start --exit-idle-time=-1; pactl load-module module-null-sink
+          export FOTOZ_JAVA_HOME="$JAVA_HOME" FOTOZ_CORE_JARS="$PWD/ut/bridge/build/jvm-core"
+          FOTOZ_ONSCREEN=1 FOTOZ_VIDEO="$RUNNER_TEMP/demo/clip.mp4" QT_QPA_PLATFORM=xcb LIBGL_ALWAYS_SOFTWARE=1 \
+            xvfb-run -a -s '-screen 0 1400x1000x24' ./build/qt6/tst_realcore aVideoPlaysAndGetsATile
       - name: Pictures of it (temporary)
         if: always()
-        env:
-          QT_QUICK_BACKEND: software
-          QT_QPA_PLATFORM: offscreen
         run: |
+          pulseaudio --start --exit-idle-time=-1 || true; pactl load-module module-null-sink || true
+          export FOTOZ_ONSCREEN=1 QT_QPA_PLATFORM=xcb LIBGL_ALWAYS_SOFTWARE=1
           export FOTOZ_JAVA_HOME="$JAVA_HOME" FOTOZ_CORE_JARS="$PWD/ut/bridge/build/jvm-core"
           python3 desktop/scripts/demo-photos.py /tmp/demo 60
           for mode in desk phone; do
             mkdir -p /tmp/$mode && cp -r /tmp/demo /tmp/$mode-photos
             [ $mode = phone ] && export FOTOZ_SHOTS_PHONE=1
-            FOTOZ_SHOTS=/tmp/$mode-photos FOTOZ_SHOTS_OUT=/tmp/$mode ./build/qt6/tst_realcore pictures || true
+            FOTOZ_SHOTS=/tmp/$mode-photos FOTOZ_SHOTS_OUT=/tmp/$mode xvfb-run -a -s '-screen 0 1400x1000x24' ./build/qt6/tst_realcore pictures || true
           done
           python3 - <<'PY'
           import base64, glob, io
@@ -123,6 +137,10 @@ jobs:
         with:
           name: fotoz-core-jars
           path: core-jars
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: fotoz-desktop-demo
+          path: ${{ runner.temp }}/demo
       - name: Qt ${{ env.QT_VERSION }}
         run: |
           pip install --quiet aqtinstall==${{ env.AQT_VERSION }}
@@ -144,6 +162,10 @@ jobs:
         run: |
           $env:FOTOZ_JAVA_HOME = $env:JAVA_HOME; $env:FOTOZ_CORE_JARS = "$PWD\core-jars"
           ctest --test-dir build/app -C Release --output-on-failure
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          # Once more with a real window and graphics, for video.
+          $env:QT_QUICK_BACKEND = ''; $env:FOTOZ_ONSCREEN = '1'; $env:FOTOZ_VIDEO = "$env:RUNNER_TEMP\demo\clip.mp4"; $env:QT_FORCE_STDERR_LOGGING = '1'
+          & build\app\Release\tst_realcore.exe aVideoPlaysAndGetsATile
           exit $LASTEXITCODE
       - name: Package
         run: |
@@ -154,8 +176,7 @@ jobs:
       - name: Install it, start it on some photos, and take it away again
         run: |
           $ErrorActionPreference = 'Stop'
-          pip install --quiet pillow
-          python desktop/scripts/demo-photos.py "$env:RUNNER_TEMP\Fotos für Zoë" 20
+          Copy-Item -Recurse "$env:RUNNER_TEMP\demo" "$env:RUNNER_TEMP\Fotos für Zoë"
           # Without the build's Qt and Java in reach: only what the installer brought may be used.
           $env:PATH = "$env:SystemRoot\System32;$env:SystemRoot"; $env:JAVA_HOME = ''
           $setup = (Get-Item dist\*-setup.exe).FullName
@@ -207,9 +228,13 @@ jobs:
         with:
           name: fotoz-core-jars
           path: core-jars
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: fotoz-desktop-demo
+          path: ${{ runner.temp }}/demo
       - name: Qt ${{ env.QT_VERSION }}
         run: |
-          python3 -m venv "$RUNNER_TEMP/py" && "$RUNNER_TEMP/py/bin/pip" install --quiet aqtinstall==${{ env.AQT_VERSION }} pillow
+          python3 -m venv "$RUNNER_TEMP/py" && "$RUNNER_TEMP/py/bin/pip" install --quiet aqtinstall==${{ env.AQT_VERSION }}
           "$RUNNER_TEMP/py/bin/python" -m aqt install-qt mac desktop ${{ env.QT_VERSION }} clang_64 -m qtmultimedia qtimageformats -O "$RUNNER_TEMP/qt"
           echo "QT_DIR=$RUNNER_TEMP/qt/${{ env.QT_VERSION }}/macos" >> "$GITHUB_ENV"
           echo "$RUNNER_TEMP/qt/${{ env.QT_VERSION }}/macos/bin" >> "$GITHUB_PATH"
@@ -226,13 +251,15 @@ jobs:
         run: |
           export FOTOZ_JAVA_HOME="$JAVA_HOME" FOTOZ_CORE_JARS="$PWD/core-jars"
           ctest --test-dir build/app --output-on-failure
+          # Once more with a real window and graphics, for video.
+          env -u QT_QUICK_BACKEND FOTOZ_ONSCREEN=1 FOTOZ_VIDEO="$RUNNER_TEMP/demo/clip.mp4" ./build/app/tst_realcore aVideoPlaysAndGetsATile
       - name: Package
         run: ./desktop/scripts/package-mac.sh build/app/Fotoz.app build/jvmcore/libfotozcore.dylib core-jars dist
       - name: Open the disk image, start Fotoz from it on some photos
         run: |
           set -euo pipefail
           photos="$RUNNER_TEMP/Fotos für Zoë"
-          "$RUNNER_TEMP/py/bin/python" desktop/scripts/demo-photos.py "$photos" 20
+          cp -R "$RUNNER_TEMP/demo" "$photos"
           hdiutil attach dist/*.dmg -mountpoint "$RUNNER_TEMP/image" -nobrowse
           cp -R "$RUNNER_TEMP/image/Fotoz.app" "$RUNNER_TEMP/Fotoz.app"
           hdiutil detach "$RUNNER_TEMP/image" || true

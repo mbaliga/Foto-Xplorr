@@ -518,6 +518,8 @@ bool LibraryController::keepVideoTile(const QString &tileAddress, const QVariant
     const QStringList parts = tileAddress.section(QStringLiteral("image://photo/tile/"), 1).split(QLatin1Char('/'));
     const QImage frame = image.value<QImage>();
     if (!m_keepTile || parts.size() != 2 || frame.isNull()) return false;
+    // Without a graphics card there is nothing to grab but an empty square: better no tile than a blank one for good.
+    if (qAlpha(frame.pixel(frame.width() / 2, frame.height() / 2)) == 0) return false;
     return m_keepTile(QString::fromUtf8(QByteArray::fromBase64(parts.at(1).toLatin1(), QByteArray::Base64UrlEncoding)), parts.at(0), frame);
 }
 

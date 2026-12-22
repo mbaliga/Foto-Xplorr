@@ -52,8 +52,8 @@ final class WalkTests: XCTestCase {
         app.swipeLeft()
         sleep(1)
         press("Details"); sleep(1); shot("3-details")
-        app.swipeDown(velocity: .fast); sleep(1)
-        if button("Details").isHittable == false { app.swipeDown(velocity: .fast); sleep(1) }
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.15)).tap()     // beside the sheet closes it
+        sleep(1)
         app.swipeRight()
         sleep(1)
 

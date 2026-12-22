@@ -49,7 +49,7 @@ Item {
         anchors.rightMargin: Library.desktop ? 14 : 0
         model: Library.timeline
         clip: true
-        reuseItems: true
+        // No reuseItems: lines kept for reuse stayed on screen, as ghosts under a shorter album.
         cacheBuffer: Math.max(400, height)
         boundsBehavior: Flickable.StopAtBounds
         flickDeceleration: 2600
