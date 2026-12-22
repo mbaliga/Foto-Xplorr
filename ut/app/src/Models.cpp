@@ -287,12 +287,7 @@ void AssetModel::setFavorite(const QSet<qint64> &ids, bool on)
 
 TimelineModel::TimelineModel(AssetModel *assets, QObject *parent) : QAbstractListModel(parent), m_assets(assets)
 {
-    connect(assets, &QAbstractItemModel::modelReset, this, [this] {
-        beginResetModel();
-        m_rows.clear();
-        endResetModel();
-        rebuild(0);
-    });
+    connect(assets, &QAbstractItemModel::modelReset, this, [this] { startOver(); });
     connect(assets, &QAbstractItemModel::rowsInserted, this, [this](const QModelIndex &, int first) { rebuild(first); });
     connect(assets, &QAbstractItemModel::rowsRemoved, this, [this](const QModelIndex &, int first) { rebuild(first); });
     connect(assets, &QAbstractItemModel::dataChanged, this, [this](const QModelIndex &a, const QModelIndex &b, const QVector<int> &roles) {
@@ -344,9 +339,18 @@ void TimelineModel::setColumns(int n)
     if (n == m_columns) return;
     m_columns = n;
     emit columnsChanged();
-    beginResetModel();
-    m_rows.clear();
-    endResetModel();
+    startOver();
+}
+
+// Removes and inserts, never a model reset: a ListView that has changes waiting when a reset comes keeps the old lines on
+// screen for good (photos trashed, then another album opened at once).
+void TimelineModel::startOver()
+{
+    if (!m_rows.isEmpty()) {
+        beginRemoveRows({}, 0, m_rows.size() - 1);
+        m_rows.clear();
+        endRemoveRows();
+    }
     rebuild(0);
 }
 

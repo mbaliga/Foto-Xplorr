@@ -13,7 +13,7 @@ Item {
     function toggle() { playing ? player.pause() : player.play() }
     function seek(ms) { player.position = ms }
     function stop() { player.stop() }
-    MediaPlayer { id: player; source: view.source; audioOutput: AudioOutput {} videoOutput: output }
+    // The source arrives after this is made, and Qt 6 forgets a play() that came before it.
+    MediaPlayer { id: player; source: view.source; onSourceChanged: if (String(source).length) play(); audioOutput: AudioOutput {} videoOutput: output }
     VideoOutput { id: output; anchors.fill: parent; fillMode: VideoOutput.PreserveAspectFit }
-    Component.onCompleted: player.play()
 }

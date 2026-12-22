@@ -121,6 +121,7 @@ private:
         QString heading; int first, count;
         bool operator==(const Line &o) const { return heading == o.heading && first == o.first && count == o.count; }
     };
+    void startOver();
     void rebuild(int fromAsset);
     AssetModel *m_assets;
     QVector<Line> m_rows;

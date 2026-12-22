@@ -385,6 +385,17 @@ private slots:
         lib.openAlbum("FAVORITES", "Favourites");
         QTRY_COMPARE(lib.assets()->rowCount(), 2);
         QTRY_COMPARE(lines(), 4);                          // two months with one photo each
+        // The same with changes the grid has not drawn yet when the next album comes.
+        lib.openAlbum("SCREENSHOTS", "Screenshots");
+        QTRY_VERIFY(lines() > 6);
+        QVERIFY(QMetaObject::invokeMethod(shell.win, "openViewer", Q_ARG(QVariant, 1)));
+        QTRY_VERIFY(shell.shows("viewer"));
+        QVERIFY(QMetaObject::invokeMethod(shell.win, "closeViewer"));
+        lib.trash({1001, 1004});
+        lib.openAlbum("FAVORITES", "Favourites");
+        QTRY_COMPARE(lines(), 4);
+        QTest::qWait(200);
+        QCOMPARE(lines(), 4);
         QVERIFY2(shell.warnings.isEmpty(), qPrintable(shell.warnings.join("\n")));
         QSettings().clear();
     }
