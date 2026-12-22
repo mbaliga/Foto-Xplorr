@@ -1921,3 +1921,20 @@ open, then the chrome is needed." Nothing has run on a device.
   sample over 1 dp; the ✕ ink box is within 0.33 dp.
 - Tests: `PeekWindowGestureTest` (16), `PeekModeTest` (9), `PeekWindowRenderTest` (3 renders), `LongPressResolverTest` (+3),
   `PaneRenderTest` (+1, the Preview window row). Device checks are in `docs/device-test/selection-and-preview-checklist.md`.
+
+## Release candidate 0.5.0 (22 Dec 2026)
+
+Branch `claude/fotoz-release-candidate`: main plus #19, #20, #24 and #25, and the two owner-referenced design commits from #21.
+Nothing has run on a device; the short list is `DEVICE_CHECKS.md`.
+
+- **Owner decisions 1 and 2 were only half live.** Trashed items were kept in every index but never newly indexed, and
+  archived items still showed in nine smart albums, three destinations, collections and tag views (the SQL that hides them is
+  not wired in). Both now hold in the live app; the changed goldens are listed in the commit.
+- **Widget taps against the extras allowlist.** `withSafeExtras` drops every extra it does not know, so the widgets' two id
+  extras had to be added to it. A new extra on an exported activity must be added there or it silently does nothing.
+- **Hidden until they work:** the Pro tab, the dead watermark switch, and in the Offline build AI keys, the Offline maps row
+  and the list of models Fotoz cannot run.
+- **Location is approximate only** (Play's precise-location declaration, `docs/store/play-console.md`).
+- **Left for a later batch:** the rest of #21 (its ADR-020 to ADR-023 are still proposed, its left-room card column needs an
+  unmerged shared-library commit, and it still has a placeholder line and inert buttons), #22 (ports) and #26 (needs
+  Shared-Libraries-asoc #27).

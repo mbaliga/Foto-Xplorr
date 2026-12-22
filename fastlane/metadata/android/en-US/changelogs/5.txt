@@ -1,7 +1,5 @@
-Audio, background playback and audio tags are gone, with the audio permission.
+The first release of Fotoz on Google Play.
 
-New: one grid you pinch from 1 to 6 columns to month stamps; a timeline you can turn off or put on any edge; a map toggle and month range; choose what a long press does; a viewer favourite heart, a slideshow bar, backgrounds for transparent photos, shorter help.
+A gallery, viewer and editor for the photos and videos on your phone, with no account and no network permission. Browse from one column to month stamps, find people and pets with recognition that stays on the phone, edit and save a copy, and put your photos on the home screen with six widgets.
 
-Rooms: details top, actions bottom, view options right. Settings is a page.
-
-Replace original is safer. Hidden photos never open from other apps.
+Something wrong? Settings, About, Support.

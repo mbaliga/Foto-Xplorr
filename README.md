@@ -76,6 +76,10 @@ One page (the rail's Experimental word, and a card on Discover) of optional extr
 
 The print file is a new file in `Pictures/Fotoz/Prints` (Android 10 and later; the default Pictures folder before that), at up to 300 dpi with the density written in the file, and without the place the photo was taken. A photo short of pixels is saved at its own pixels unless you tick *Enlarged, no new detail*. Photos in locked or hidden folders are never offered and are checked again when a file is written.
 
+### On the home screen
+
+Six widgets (a favourite, on this day, recent photos, library, collections, indexing), each in three sizes. Archived, sensitive and protected photos never reach them. See `docs/widgets.md`.
+
 ### Privacy and deletion safety
 
 - Sensitive media can be blurred or hidden from the main timeline.
@@ -135,10 +139,8 @@ git submodule update --init
 It also consumes the constellation's shared libraries (`com.asystemofcells:cell-shell`, the spatial rooms
 shell, and `com.asystemofcells:crash-recovery`) as a second submodule, `shared-libraries/`, from
 [Shared-Libraries-asoc](https://github.com/mbaliga/Shared-Libraries-asoc), again through a Gradle
-`includeBuild`. The pin on this branch (`18fc20e`, which adds the two-stage bottom room the actions
-rooms use and the timeline strip's edge) lives on that repo's `claude/friendly-lovelace-06dito` branch, in its PR #17, which must
-be merged **first**, with a merge commit and not a squash (`docs/TRAPS.md` #2), or this app's pin
-points at a commit that no longer exists.
+`includeBuild`. Merge a shared-library change with a merge commit, never a squash, or this app's pin points
+at a commit that no longer exists (`docs/TRAPS.md` #2).
 
 `scripts/verify.sh` is the one definition of "builds clean" — CI runs the same script.
 It builds, tests and lints **both flavors** and runs the offline enforcement gates.

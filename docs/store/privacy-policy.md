@@ -1,12 +1,11 @@
 # Privacy Policy — Fotoz
 
 > **This is the working copy, not the hosted one.** The URL Play Console points at
-> is **https://asystemofcells.com/fotoxplorr/privacy**. Keep the two in sync by hand.
-> The hosted page must be republished together with the release that removes the audio
-> permission (versionCode 5): until then it still describes an audio library and
-> background playback that no longer exist.
+> is **https://asystemofcells.com/fotoz/privacy**. Keep the two in sync by hand.
+> versionCode 5 changed three things the hosted page must also say: location is
+> approximate only, a wake lock is held during a backup, and there are home-screen widgets.
 
-**Last updated: 28 October 2026**
+**Last updated: 22 December 2026**
 
 Fotoz (previously called Foto Xplorr) is a photo and video gallery and editor for
 Android (package `com.fotoxplorr.app`), made by A System of Cells. It can see every
@@ -78,8 +77,8 @@ that took them. The app reads that information **out of your own files**, on you
 device, to place them on a map, and can also write a location into a photo that has
 none, at your request.
 
-Separately, an optional compass view can use your device's **current** location
-(via `ACCESS_COARSE_LOCATION`/`ACCESS_FINE_LOCATION`) to orient itself — only while
+Separately, an optional compass view can use your device's **approximate current**
+location (via `ACCESS_COARSE_LOCATION`) to place photos around you — only while
 that screen is open, and never logged, stored, or sent anywhere. The map itself is
 **offline**: it downloads no tiles and contacts no map service.
 
@@ -99,6 +98,14 @@ The reel maker can put **one sound file you choose** under the video it makes. Y
 file with Android's own file picker, so Fotoz needs no audio permission and cannot see your
 other music. The file is read to make the video, and Fotoz keeps the right to read that one file until
 you remove it or replace it. Nothing is played back in Fotoz. The new video is saved on your device; nothing is sent anywhere.
+
+## Home-screen widgets
+
+If you add a Fotoz widget, it shows some of your photos, or counts of them, on your home
+screen, where anyone holding the phone can see them. Widgets never show a photo that is
+archived, in the trash, marked sensitive or in a protected folder, and never show a
+screenshot or a photo Fotoz has recognised as an identity document. A new photo of a
+document can appear until that recognition has run. Widgets keep no copy of your photos.
 
 ## Organising is reversible
 
@@ -138,12 +145,12 @@ is no audio permission, no microphone permission and no media-playback service.
 | `READ_MEDIA_VISUAL_USER_SELECTED` | So you can grant access to selected photos and videos only, if you prefer. |
 | `READ_EXTERNAL_STORAGE` (Android 12L and below only) | The older form of the photo and video access above. |
 | `ACCESS_MEDIA_LOCATION` | So the location embedded in your own photos is not redacted by the system before the app reads it. |
-| `ACCESS_COARSE_LOCATION`, `ACCESS_FINE_LOCATION` | Only for the optional compass view, only while it is open. |
+| `ACCESS_COARSE_LOCATION` | Your approximate location, only for the optional compass view, only while it is open. Fotoz never asks for your precise location. |
 | `WRITE_EXTERNAL_STORAGE` (Android 9 and below only) | Needed on those versions to save an edit, a conversion, or a metadata change; newer Android handles this per-file instead. |
 | `CAMERA` | Only for the optional Chroma ID tool, only while it is open. Optional: Fotoz installs and works on a phone with no camera. |
 | `POST_NOTIFICATIONS` | To show progress for a conversion, export or copy while the app is in the background. On Android 13 and later the app asks once, the first time such a job runs. |
 | `FOREGROUND_SERVICE`, `FOREGROUND_SERVICE_DATA_SYNC`, `FOREGROUND_SERVICE_MEDIA_PROCESSING` | To keep a long conversion, export or copy running, with a visible notification, if you leave the app. |
-| `WAKE_LOCK` | Added automatically by the video player library the app is built with. The app's own code does not hold a wake lock. |
+| `WAKE_LOCK` | To let an encrypted backup you started finish with the screen off. The video player library declares it too. |
 | `RECEIVE_BOOT_COMPLETED` | So a background organisation job you scheduled can survive a reboot. |
 
 This build declares no `INTERNET` permission and cannot reach the network.
