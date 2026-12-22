@@ -134,6 +134,14 @@ class LocalDirSourceTest {
     }
 
     @Test
+    fun `a photo set aside in the catalogue stays trashed when its folder is read again`() {
+        val fs = FakeFs(mapOf("/r" to listOf(file("a.jpg"), file("b.jpg"))))
+        val (a, b) = items(run(LocalDirSource("/r", fs, setAsideAtMs = mapOf("/r/a.jpg" to 7L)::get)))
+        assertEquals(listOf<Any?>(true, 7L, "/r/a.jpg"), listOf(a.trashed, a.trashedAtMs, a.locator))
+        assertEquals(false, b.trashed)
+    }
+
+    @Test
     fun `windows paths make a file address Qt and browsers agree on`() {
         assertEquals("file:///C:/Users/me/a%20b.jpg", fileUri("C:/Users/me/a b.jpg"))
         assertEquals("file:///home/me/a%3Ab.jpg", fileUri("/home/me/a:b.jpg"))

@@ -1,0 +1,103 @@
+# Windows and Mac builds of the Qt shell (docs/handoff/DESKTOP-PORT.md). Linux has its own lanes (linux.yml, ut.yml).
+#
+#   core     ubuntu   : the core's JVM build and tests, and the shell's own tests against it on Qt 6
+#   windows  windows  : Fotoz.exe with its core and Qt, the same tests, an installer and a zip (both unsigned)
+#   mac      macos    : Fotoz.app the same way, in a .dmg (unsigned)
+#
+# No secrets. A draft release only on `desktop-v*` tags.
+name: Fotoz Windows and Mac
+
+on:
+  push:
+    branches: [main]
+    tags: ["desktop-v*"]
+    paths: ["desktop/**", "ut/app/**", "ut/bridge/**", "ut/jvmcore/**", "core/**", ".github/workflows/desktop.yml"]
+  pull_request:
+    paths: ["desktop/**", "ut/app/**", "ut/bridge/**", "ut/jvmcore/**", "core/**", ".github/workflows/desktop.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: desktop-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  core:
+    name: Core on the JVM, and the shell on top of it (Linux)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          submodules: true
+          token: ${{ secrets.SUBMODULE_TOKEN || github.token }}
+      - uses: actions/setup-java@c5195efecf7bdfc987ee8bae7a71cb8b11521c00 # v4.7.1
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: android-actions/setup-android@651bceb6f9ca583f16b8d75b62c36ded2ae6fc9c # v4.0.0
+        with:
+          packages: platform-tools platforms;android-36 build-tools;36.0.0
+      - uses: gradle/actions/setup-gradle@ac638b010cf58a27ee6c972d7336334ccaf61c96 # v4.4.1
+      - name: sdk.dir for the composite builds
+        run: |
+          for d in . hyle-design-system shared-libraries; do
+            [ -f "$d/local.properties" ] || echo "sdk.dir=${ANDROID_HOME:?ANDROID_HOME not set}" > "$d/local.properties"
+          done
+      - name: Core tests and jars
+        run: |
+          export LANG=C.UTF-8 LC_ALL=C.UTF-8
+          ./gradlew --no-daemon :core:formats:jvmTest :core:index:jvmTest :ut:bridge:jvmTest :ut:bridge:jvmCoreJars
+          ls -l ut/bridge/build/jvm-core
+      - name: Hand the jars to the other lanes
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: fotoz-core-jars
+          path: ut/bridge/build/jvm-core
+          retention-days: 3
+          if-no-files-found: error
+      - name: Qt 6
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends cmake ninja-build g++ python3-pil ffmpeg \
+            qt6-base-dev qt6-declarative-dev qt6-declarative-dev-tools \
+            qml6-module-qtquick qml6-module-qtquick-controls qml6-module-qtquick-layouts qml6-module-qtquick-window \
+            qml6-module-qtquick-templates qml6-module-qtquick-dialogs qml6-module-qtqml-workerscript qml6-module-qtmultimedia \
+            gstreamer1.0-plugins-good gstreamer1.0-libav qt6-image-formats-plugins libgl1-mesa-dri
+      - name: The shell's tests against the JVM core
+        env:
+          QT_QUICK_BACKEND: software
+        run: |
+          cmake -S ut/jvmcore -B build/jvmcore -G Ninja -DCMAKE_BUILD_TYPE=Release && cmake --build build/jvmcore
+          export FOTOZ_JAVA_HOME="$JAVA_HOME" FOTOZ_CORE_JARS="$PWD/ut/bridge/build/jvm-core"
+          cmake -S ut/app -B build/qt6 -G Ninja -DFOTOZ_QT_MAJOR=6 -DFOTOZ_DESKTOP=ON -DFOTOZ_BUILD_TESTS=ON \
+            -DFOTOZ_CORE_LIB="$PWD/build/jvmcore/libfotozcore.so" -DCMAKE_BUILD_TYPE=Release
+          cmake --build build/qt6
+          ctest --test-dir build/qt6 --output-on-failure
+      - name: Pictures of it (temporary)
+        if: always()
+        env:
+          QT_QUICK_BACKEND: software
+          QT_QPA_PLATFORM: offscreen
+        run: |
+          export FOTOZ_JAVA_HOME="$JAVA_HOME" FOTOZ_CORE_JARS="$PWD/ut/bridge/build/jvm-core"
+          python3 desktop/scripts/demo-photos.py /tmp/demo 60
+          for mode in desk phone; do
+            mkdir -p /tmp/$mode && cp -r /tmp/demo /tmp/$mode-photos
+            [ $mode = phone ] && export FOTOZ_SHOTS_PHONE=1
+            FOTOZ_SHOTS=/tmp/$mode-photos FOTOZ_SHOTS_OUT=/tmp/$mode ./build/qt6/tst_realcore pictures || true
+          done
+          python3 - <<'PY'
+          import base64, glob, io
+          from PIL import Image
+          for p in sorted(glob.glob('/tmp/desk/*.png') + glob.glob('/tmp/phone/*.png')):
+              im = Image.open(p).convert('RGB'); im.thumbnail((1000, 900))
+              for q in (72, 55, 40, 25):
+                  b = io.BytesIO(); im.save(b, 'JPEG', quality=q)
+                  if b.tell() < 60000: break
+              print('SHOT-BEGIN', p); t = base64.b64encode(b.getvalue()).decode()
+              for i in range(0, len(t), 4000): print(t[i:i + 4000])
+              print('SHOT-END')
+          PY

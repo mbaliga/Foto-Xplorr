@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
-# Fotoz for Ubuntu Touch / Linux: Qt Quick shell over libfotozcore.so (ut/bridge, Kotlin/Native).
+# Fotoz for Ubuntu Touch, Linux, Windows and Mac: a Qt Quick shell over libfotozcore (ut/bridge; on Windows and Mac
+# through ut/jvmcore).
 #
 #   Click (Clickable):  clickable build --arch arm64     (see clickable.yaml, docs/handoff/UT-PORT.md)
 #   Desktop (Qt 5.15 or Qt 6):
@@ -9,14 +10,14 @@
 # It is built separately by Gradle (-Pfotoz.native) because a Kotlin/Native toolchain does not
 # belong inside the Clickable container.
 cmake_minimum_required(VERSION 3.16)
-project(fotoz VERSION 0.1.0 LANGUAGES CXX)
+project(fotoz VERSION 0.5.0 LANGUAGES CXX)
 
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_AUTOMOC ON)
 set(CMAKE_AUTORCC ON)
 
-option(FOTOZ_DESKTOP "Linux desktop build: FHS install layout (bin/, lib/fotoz, share/...), folder picker, folder watching" OFF)
+option(FOTOZ_DESKTOP "Desktop build (Linux, Windows, Mac): FHS install layout (bin/, lib/fotoz, share/...), folder picker, folder watching" OFF)
 option(FOTOZ_BUILD_TESTS "Build the QtTest suite (needs a fake core + Qt Test)" OFF)
 set(FOTOZ_CORE_LIB "" CACHE FILEPATH "libfotozcore.so to bundle (click) or load (tests)")
 
@@ -29,9 +30,19 @@ else()
 endif()
 find_package(Qt${QT_VERSION_MAJOR} REQUIRED COMPONENTS Core Gui Qml Quick QuickControls2)
 
-add_library(fotozshell STATIC src/CoreApi.cpp src/Models.cpp src/LibraryController.cpp)
+add_library(fotozshell STATIC src/CoreApi.cpp src/Models.cpp src/LibraryController.cpp src/PhotoImageProvider.cpp src/SystemActions.cpp)
 target_include_directories(fotozshell PUBLIC src)
-target_link_libraries(fotozshell PUBLIC Qt${QT_VERSION_MAJOR}::Core Qt${QT_VERSION_MAJOR}::Gui ${CMAKE_DL_LIBS})
+target_link_libraries(fotozshell PUBLIC Qt${QT_VERSION_MAJOR}::Core Qt${QT_VERSION_MAJOR}::Gui Qt${QT_VERSION_MAJOR}::Quick ${CMAKE_DL_LIBS})
+if(APPLE)
+    enable_language(OBJCXX)
+    target_sources(fotozshell PRIVATE src/MacShare.mm)
+    target_link_libraries(fotozshell PUBLIC "-framework AppKit")
+elseif(FOTOZ_DESKTOP AND UNIX)
+    # The desktop portal's "open with" and "show in folder". Part of Qt's base package; the phone build has no use for it.
+    find_package(Qt${QT_VERSION_MAJOR} REQUIRED COMPONENTS DBus)
+    target_link_libraries(fotozshell PUBLIC Qt${QT_VERSION_MAJOR}::DBus)
+    target_compile_definitions(fotozshell PRIVATE FOTOZ_DBUS)
+endif()
 find_package(Threads REQUIRED)
 target_link_libraries(fotozshell PUBLIC Threads::Threads)
 
@@ -42,11 +53,29 @@ target_link_libraries(fotoz PRIVATE fotozshell Qt${QT_VERSION_MAJOR}::Qml Qt${QT
 set_target_properties(fotoz PROPERTIES INSTALL_RPATH "$ORIGIN/lib" BUILD_WITH_INSTALL_RPATH ON)
 
 if(FOTOZ_DESKTOP)
+    target_compile_definitions(fotoz PRIVATE FOTOZ_DESKTOP)
+endif()
+if(FOTOZ_DESKTOP AND WIN32)
+    # Fotoz.exe only: desktop/scripts/package-windows.ps1 puts the installer together around it.
+    target_sources(fotoz PRIVATE packaging/fotoz.rc)
+    target_include_directories(fotoz PRIVATE packaging)   # the .rc finds its icon there
+    set_target_properties(fotoz PROPERTIES WIN32_EXECUTABLE ON OUTPUT_NAME Fotoz)
+elseif(FOTOZ_DESKTOP AND APPLE)
+    # Fotoz.app without Qt or the core inside: desktop/scripts/package-mac.sh adds them.
+    # One place for the Apple identity, shared with the iPhone and iPad app.
+    file(STRINGS ${CMAKE_CURRENT_SOURCE_DIR}/../../ios/Config/Identity.xcconfig FOTOZ_BUNDLE_ID REGEX "^FOTOZ_BUNDLE_ID")
+    string(REGEX REPLACE "^FOTOZ_BUNDLE_ID *= *" "" FOTOZ_BUNDLE_ID "${FOTOZ_BUNDLE_ID}")
+    configure_file(packaging/Info.plist.in ${CMAKE_CURRENT_BINARY_DIR}/Info.plist @ONLY)
+    target_sources(fotoz PRIVATE packaging/fotoz.icns)
+    set_source_files_properties(packaging/fotoz.icns PROPERTIES MACOSX_PACKAGE_LOCATION Resources)
+    set_target_properties(fotoz PROPERTIES MACOSX_BUNDLE ON OUTPUT_NAME Fotoz
+        MACOSX_BUNDLE_INFO_PLIST ${CMAKE_CURRENT_BINARY_DIR}/Info.plist
+        INSTALL_RPATH "@executable_path/../Frameworks" BUILD_WITH_INSTALL_RPATH OFF)
+elseif(FOTOZ_DESKTOP)
     # ---- Linux desktop packaging (docs/handoff/LINUX-PORT.md; Flatpak: linux/flatpak/) ------------------
     include(GNUInstallDirs)
     set(FOTOZ_APP_ID "io.github.mbaliga.Fotoz")
     set(LINUX_PKG "${CMAKE_CURRENT_SOURCE_DIR}/../../linux/packaging")
-    target_compile_definitions(fotoz PRIVATE FOTOZ_DESKTOP)
     set_target_properties(fotoz PROPERTIES INSTALL_RPATH "$ORIGIN/../lib/fotoz" BUILD_WITH_INSTALL_RPATH ON)
     install(TARGETS fotoz RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR})
     install(FILES ${LINUX_PKG}/${FOTOZ_APP_ID}.desktop DESTINATION ${CMAKE_INSTALL_DATADIR}/applications)
@@ -63,16 +92,19 @@ if(FOTOZ_DESKTOP)
     set(CPACK_GENERATOR "DEB;TGZ")
     set(CPACK_PACKAGE_NAME "fotoz")
     set(CPACK_PACKAGE_VERSION "${PROJECT_VERSION}")
-    set(CPACK_PACKAGE_DESCRIPTION_SUMMARY "Offline local photo library (Qt shell over the Fotoz core)")
+    set(CPACK_PACKAGE_DESCRIPTION_SUMMARY "Offline photo and video gallery for the folders on this computer")
     set(CPACK_PACKAGE_CONTACT "A System of Cells <owner-fills-this@invalid>")   # OWNER FOLLOW-UP: real maintainer address
     set(CPACK_PACKAGING_INSTALL_PREFIX "/usr")
     set(CPACK_DEBIAN_FILE_NAME DEB-DEFAULT)
     set(CPACK_DEBIAN_PACKAGE_SECTION "graphics")
     set(CPACK_DEBIAN_PACKAGE_SHLIBDEPS ON)
     if(QT_VERSION_MAJOR EQUAL 5)
-        set(CPACK_DEBIAN_PACKAGE_DEPENDS "qml-module-qtquick2, qml-module-qtquick-controls2, qml-module-qtquick-layouts, qml-module-qtquick-window2, qml-module-qtquick-templates2, qml-module-qt-labs-platform")
+        set(CPACK_DEBIAN_PACKAGE_DEPENDS "qml-module-qtquick2, qml-module-qtquick-controls2, qml-module-qtquick-layouts, qml-module-qtquick-window2, qml-module-qtquick-templates2, qml-module-qt-labs-platform, qml-module-qtmultimedia")
+        set(CPACK_DEBIAN_PACKAGE_RECOMMENDS "qt5-image-formats-plugins, kimageformat-plugins, gstreamer1.0-libav, gstreamer1.0-plugins-good")
     else()
-        set(CPACK_DEBIAN_PACKAGE_DEPENDS "qml6-module-qtquick, qml6-module-qtquick-controls, qml6-module-qtquick-layouts, qml6-module-qtquick-window, qml6-module-qtquick-templates, qml6-module-qtquick-dialogs, qml6-module-qtqml-workerscript")
+        set(CPACK_DEBIAN_PACKAGE_DEPENDS "qml6-module-qtquick, qml6-module-qtquick-controls, qml6-module-qtquick-layouts, qml6-module-qtquick-window, qml6-module-qtquick-templates, qml6-module-qtquick-dialogs, qml6-module-qtqml-workerscript, qml6-module-qtmultimedia")
+        # HEIC, AVIF, WebP and TIFF pictures, and most video. The app says so plainly for any file it still can't show.
+        set(CPACK_DEBIAN_PACKAGE_RECOMMENDS "qt6-image-formats-plugins, kimageformat6-plugins, gstreamer1.0-libav, gstreamer1.0-plugins-good")
     endif()
     include(CPack)
 else()
@@ -120,7 +152,7 @@ if(FOTOZ_BUILD_TESTS)
     enable_testing()
     find_package(Qt${QT_VERSION_MAJOR} REQUIRED COMPONENTS Test)
     add_library(fakecore SHARED tests/fakecore.cpp)
-    set_target_properties(fakecore PROPERTIES OUTPUT_NAME fakecore)
+    set_target_properties(fakecore PROPERTIES OUTPUT_NAME fakecore WINDOWS_EXPORT_ALL_SYMBOLS ON)
 
     add_executable(tst_shell tests/tst_shell.cpp qml.qrc)
     target_link_libraries(tst_shell PRIVATE fotozshell Qt${QT_VERSION_MAJOR}::Test Qt${QT_VERSION_MAJOR}::Qml Qt${QT_VERSION_MAJOR}::Quick Qt${QT_VERSION_MAJOR}::QuickControls2)

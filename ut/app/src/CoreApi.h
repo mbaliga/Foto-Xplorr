@@ -31,6 +31,10 @@ public:
     QJsonObject queryPage(void *h, const QJsonObject &request, const QString &cursor) const;
     QJsonObject folders(void *h, bool showVideos) const;
     QJsonObject assetDetail(void *h, qint64 assetId) const;
+    // Trash, restore, delete, favourite, archive, forget a folder (Ops.kt). {"done":[ids],"failed":[{"assetId","reason"}]}
+    QJsonObject ops(void *h, const QJsonObject &request) const;
+    // Where the JPEG inside a RAW file is: {"offset","length","orientation",...} or {"error"}. Safe on any thread.
+    QJsonObject rawPreview(const QString &path) const;
     int syncStart(void *h, const QJsonObject &source, SyncCallback cb, void *user) const;
 
 private:
@@ -47,10 +51,13 @@ private:
     using FoldersFn = char *(*)(void *, const char *);
     using DetailFn = char *(*)(void *, long long);
     using SyncFn = int (*)(void *, const char *, SyncCallback, void *);
+    using OpsFn = char *(*)(void *, const char *);
+    using RawFn = char *(*)(const char *);
     using FreeFn = void (*)(char *);
     using StatusFn = int (*)();
     OpenFn f_open = nullptr; CloseFn f_close = nullptr; CapsFn f_caps = nullptr; QueryFn f_query = nullptr;
-    FoldersFn f_folders = nullptr; DetailFn f_detail = nullptr; SyncFn f_sync = nullptr; FreeFn f_free = nullptr;
+    FoldersFn f_folders = nullptr; DetailFn f_detail = nullptr; SyncFn f_sync = nullptr;
+    OpsFn f_ops = nullptr; RawFn f_raw = nullptr; FreeFn f_free = nullptr;
 };
 
 } // namespace fotoz

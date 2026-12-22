@@ -1,18 +1,25 @@
 pragma Singleton
 import QtQuick 2.15
 
-// Neutral tokens. NOT the Hyle QML style (ADR-013 point 1 asks for one; it does not exist yet):
-// this file is the single place to replace when it does. Colour never carries meaning alone.
+// Fotoz's own colours and type, the ones the Android app uses in its dark rooms: near-black, one soft ink, the violet
+// accent, Hyle Grotesk. Colour never carries meaning alone.
 QtObject {
-    readonly property color ground: "#111114"
-    readonly property color surface: "#1b1b20"
-    readonly property color surfaceHi: "#26262d"
-    readonly property color text: "#ececf1"
-    readonly property color textDim: "#a2a2b0"
-    readonly property color accent: "#8e7bff"
-    readonly property color line: "#33333d"
-    readonly property int pad: 16
-    readonly property int radius: 0
-    readonly property int tile: 120
-    readonly property int tileDesktop: 180
+    readonly property color ground: "#0D0D10"
+    readonly property color raised: "#1B1A20"
+    readonly property color tile: "#17161B"
+    readonly property color ink: "#F4F1F7"
+    readonly property color dim: "#9F9BA8"
+    readonly property color accent: "#CBB4FF"
+    readonly property color danger: "#FFB4AB"
+
+    readonly property string face: "Hyle Grotesk Classic"
+    readonly property int small: 13
+    readonly property int body: 15
+    readonly property int word: 17
+    readonly property int title: 24
+
+    readonly property int gap: 3          // between photos
+    readonly property int margin: 20      // between everything else and the edge
+    readonly property int touch: 44
+    readonly property int quick: 140      // ms
 }

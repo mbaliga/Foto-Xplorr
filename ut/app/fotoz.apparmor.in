@@ -1,6 +1,9 @@
 {
     "policy_groups": [
+        "audio",
+        "content_exchange_source",
         "picture_files_read",
+        "video",
         "video_files_read"
     ],
     "policy_version": @CLICK_POLICY_VERSION@

@@ -25,7 +25,8 @@ import kotlinx.coroutines.flow.flow
  * - Size, length and date taken come from [facts]; without them the date is the file's own modified time.
  * - The one dot-folder that is read is Fotoz's own trash ([PhotoTrash.FOLDER]), when [trash] is given: its files
  *   are reported as trashed, under their original names and folders, so the catalogue keeps them (and can be
- *   rebuilt from the disk alone) until they are deleted for good.
+ *   rebuilt from the disk alone) until they are deleted for good. A photo in a folder nobody may change is trashed
+ *   in the catalogue only ([setAsideAtMs]), and stays trashed however often the folder is read.
  */
 class LocalDirSource(
     private val rootPath: String,
@@ -33,6 +34,8 @@ class LocalDirSource(
     private val maxDepth: Int = DEFAULT_MAX_DEPTH,
     private val trash: PhotoTrash? = null,
     private val facts: FactsReader = FactsReader { _, _ -> null },
+    /** When the file at a path was set aside: trashed in the catalogue only, because its folder can't be changed. */
+    private val setAsideAtMs: (path: String) -> Long? = { null },
 ) : Source {
     override val capabilities = SourceCapabilities(canOpen = true, canThumbnail = false)
 
@@ -80,7 +83,8 @@ class LocalDirSource(
                 }
                 val mime = LocalDirMime.forName(entry.name) ?: continue
                 val relativePath = if (rel.isEmpty()) rootName else "$rootName/$rel"
-                emit(SourceEvent.ItemFound(item(childAbs, entry.name, mime, entry, relativePath, false, null)))
+                val setAside = setAsideAtMs(childAbs)
+                emit(SourceEvent.ItemFound(item(childAbs, entry.name, mime, entry, relativePath, setAside != null, setAside)))
                 scanned++
                 if (scanned % PROGRESS_EVERY == 0) emit(SourceEvent.Progress(scanned))
             }

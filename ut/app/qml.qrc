@@ -1,13 +1,34 @@
 <RCC>
   <qresource prefix="/">
     <file>qml/qmldir</file>
-    <file>qml/Theme.qml</file>
-    <file>qml/Main.qml</file>
-    <file>qml/FolderPage.qml</file>
-    <file>qml/GridPage.qml</file>
-    <file>qml/ViewerPage.qml</file>
-    <file>qml/AboutPage.qml</file>
+    <file>qml/Confirm.qml</file>
+    <file>qml/ContentShare.qml</file>
     <file>qml/FolderPicker.qml</file>
     <file>qml/FolderPicker6.qml</file>
+    <file>qml/Icon.qml</file>
+    <file>qml/IconButton.qml</file>
+    <file>qml/Main.qml</file>
+    <file>qml/RailWord.qml</file>
+    <file>qml/Scrubber.qml</file>
+    <file>qml/SettingsSheet.qml</file>
+    <file>qml/Theme.qml</file>
+    <file>qml/Tile.qml</file>
+    <file>qml/Timeline.qml</file>
+    <file>qml/Toast.qml</file>
+    <file>qml/Toggle.qml</file>
+    <file>qml/VideoFrame5.qml</file>
+    <file>qml/VideoFrame6.qml</file>
+    <file>qml/VideoFrames.qml</file>
+    <file>qml/VideoView5.qml</file>
+    <file>qml/VideoView6.qml</file>
+    <file>qml/Viewer.qml</file>
+    <file>qml/Welcome.qml</file>
+    <file>qml/WordButton.qml</file>
+    <file>qml/WordRail.qml</file>
+    <file>qml/Words.qml</file>
+    <file>qml/ZoomPhoto.qml</file>
+    <file>assets/icon-256.png</file>
+    <file alias="fonts/hyle_grotesk_regular.ttf">assets/fonts/hyle_grotesk_regular.ttf</file>
+    <file alias="fonts/hyle_grotesk_medium.ttf">assets/fonts/hyle_grotesk_medium.ttf</file>
   </qresource>
 </RCC>

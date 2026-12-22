@@ -1,19 +1,15 @@
 // SPDX-License-Identifier: Apache-2.0
-// End to end against the REAL libfotozcore.so (Kotlin/Native): real files on disk -> real
+// End to end against the REAL core (Kotlin/Native libfotozcore.so, or the JVM one through ut/jvmcore): real files on disk -> real
 // sync -> real Room/SQLite -> real query pages -> the Qt models -> the QML shell.
-// Built only when FOTOZ_CORE_LIB is set. Runs on a Linux host (no UT device involved).
-#include "LibraryController.h"
+// Built only when FOTOZ_CORE_LIB is set. Runs on a desktop host (no UT device involved).
+#include "harness.h"
 #include <QGuiApplication>
+#include <QBuffer>
+#include <QDataStream>
 #include <QImage>
-#include <QQmlApplicationEngine>
-#include <QQmlContext>
-#include <QQuickItem>
-#include <QQuickStyle>
-#include <QQuickWindow>
+#include <QImageWriter>
 #include <QSignalSpy>
 #include <QTemporaryDir>
-#include <QtTest>
-#include <unistd.h>
 
 using namespace fotoz;
 
@@ -98,35 +94,107 @@ private slots:
         QFile::setPermissions(locked, QFileDevice::Permissions());       // no access
         lib.addFolder(locked);
         QTRY_COMPARE_WITH_TIMEOUT(done.count(), 1, 20000);
-        const bool isRoot = geteuid() == 0;                              // root ignores modes
-        QCOMPARE(done.at(0).at(1).toBool(), isRoot);
+        const bool readable = QDir(locked).isReadable();                 // root, and Windows, ignore the mode
+        QCOMPARE(done.at(0).at(1).toBool(), readable);
         QFile::setPermissions(locked, QFileDevice::ReadOwner | QFileDevice::WriteOwner | QFileDevice::ExeOwner);
     }
 
-    void qmlGridShowsRealItems() {
-        QQuickStyle::setStyle("Default");
+    // Trash, restore and delete on real files, and what each leaves on the disk.
+    void trashMovesAndRestoresTheFile() {
         LibraryController lib;
         QVERIFY(lib.start(REALCORE_PATH, m_tmp.filePath("fotoz.db")));
-        QQmlApplicationEngine engine;
-        QStringList warnings;
-        QObject::connect(&engine, &QQmlApplicationEngine::warnings, [&](const QList<QQmlError> &w) { for (const auto &e : w) warnings << e.toString(); });
-        engine.rootContext()->setContextProperty("Library", &lib);
-        engine.rootContext()->setContextProperty("AppVersion", QStringLiteral(FOTOZ_VERSION));
-        engine.load(QUrl("qrc:/qml/Main.qml"));
-        QVERIFY(!engine.rootObjects().isEmpty());
-        auto *win = qobject_cast<QQuickWindow *>(engine.rootObjects().first());
-        win->show();
-        QVERIFY(QTest::qWaitForWindowExposed(win));
-        QTest::qWait(100);
-        QVERIFY(QMetaObject::invokeMethod(win->findChild<QQuickItem *>("allPhotosButton"), "clicked"));
-        QTRY_VERIFY(win->findChild<QQuickItem *>("grid"));
-        QTRY_COMPARE(win->findChild<QQuickItem *>("grid")->property("count").toInt(), 2);
-        QTest::qWait(300);                                               // let async Image loads finish
-        // optional visual evidence for the owner's eyes
-        const QByteArray shot = qgetenv("FOTOZ_SCREENSHOT");
-        if (!shot.isEmpty() && !win->grabWindow().save(QString::fromLocal8Bit(shot)))
-            qWarning("screenshot requested but the offscreen platform produced no frame");
-        QVERIFY2(warnings.isEmpty(), qPrintable(warnings.join("\n")));
+        const QString beta = m_photos + "/Trip/beta.jpg";
+        QFile f(beta);
+        QVERIFY(f.open(QIODevice::ReadOnly));
+        const QByteArray before = f.readAll();
+        f.close();
+        int row = -1;
+        for (int i = 0; i < lib.assets()->rowCount(); ++i) if (lib.assets()->get(i).value("name") == "beta.jpg") row = i;
+        QVERIFY(row >= 0);
+        const qlonglong id = lib.assets()->idAt(row);
+        lib.setFavorite({id}, true);
+        QCOMPARE(lib.trash({id}), 1);
+        QVERIFY(!QFile::exists(beta));
+        QVERIFY(QFile::exists(m_photos + "/.fotoz-trash/files/beta.jpg"));
+        lib.openAlbum("TRASH", "Trash");
+        QCOMPARE(lib.assets()->rowCount(), 1);
+        QVERIFY(!lib.assets()->get(0).value("setAside").toBool());
+        QCOMPARE(lib.undoTrash(), 1);
+        QVERIFY(f.open(QIODevice::ReadOnly));
+        QCOMPARE(f.readAll(), before);
+        f.close();
+        lib.openAlbum("FAVORITES", "Favourites");
+        QCOMPARE(lib.assets()->rowCount(), 1);                           // the heart came back with it
+        QCOMPARE(lib.deleteForGood({id}), 0);                            // not in the trash: refused
+        QVERIFY(QFile::exists(beta));
+        lib.setFavorite({id}, false);
+    }
+
+    void tilesAreSquareUprightAndKept() {
+        const QString tiles = m_tmp.filePath("tiles-test");
+        CoreApi api;
+        QVERIFY(api.load(REALCORE_PATH));
+        PhotoReader reader(&api, tiles);
+        // Left half red, right half blue, saved with "turn me a quarter clockwise": upright, red is on top.
+        QImage img(600, 300, QImage::Format_RGB32);
+        img.fill(Qt::blue);
+        for (int y = 0; y < 300; ++y) for (int x = 0; x < 300; ++x) img.setPixel(x, y, qRgb(255, 0, 0));
+        const QString path = m_tmp.filePath("turned.jpg");
+        QImageWriter writer(path, "jpg");
+        writer.setTransformation(QImageIOHandler::TransformationRotate90);
+        QVERIFY(writer.write(img));
+        const QImage whole = reader.read(path, 2000);
+        QCOMPARE(whole.size(), QSize(300, 600));
+        QVERIFY(qRed(whole.pixel(150, 100)) > 200 && qBlue(whole.pixel(150, 500)) > 200);
+        QCOMPARE(reader.read(path, 200).size(), QSize(100, 200));
+        const QImage tile = reader.tile(path, "r1", 320);
+        QCOMPARE(tile.size(), QSize(320, 320));
+        QVERIFY(qRed(tile.pixel(160, 40)) > 200 && qBlue(tile.pixel(160, 280)) > 200);
+        QVERIFY(QFile::remove(path));
+        QCOMPARE(reader.tile(path, "r1", 160).size(), QSize(160, 160));  // from the disk now
+        QVERIFY(reader.tile(path, "r2", 160).isNull());                  // a changed file is a different tile
+        reader.prune(0);
+        QVERIFY(reader.tile(path, "r1", 160).isNull());
+    }
+
+    void rawPhotosShowTheJpegInside() {
+        // A little-endian TIFF whose IFD0 points at a JPEG and says it is on its side: the shape of most RAW files.
+        QImage img(400, 200, QImage::Format_RGB32);
+        img.fill(Qt::green);
+        QByteArray jpeg;
+        QBuffer b(&jpeg);
+        b.open(QIODevice::WriteOnly);
+        QVERIFY(img.save(&b, "JPG", 90));
+        QByteArray raw;
+        QDataStream out(&raw, QIODevice::WriteOnly);
+        out.setByteOrder(QDataStream::LittleEndian);
+        out.writeRawData("II", 2);
+        out << quint16(42) << quint32(8) << quint16(3);
+        out << quint16(0x0112) << quint16(3) << quint32(1) << quint32(6);
+        out << quint16(0x0201) << quint16(4) << quint32(1) << quint32(64);
+        out << quint16(0x0202) << quint16(4) << quint32(1) << quint32(jpeg.size());
+        out << quint32(0);
+        raw = raw.leftJustified(64, '\0') + jpeg;
+        const QString path = m_tmp.filePath("photo.nef");
+        QFile f(path);
+        QVERIFY(f.open(QIODevice::WriteOnly));
+        f.write(raw);
+        f.close();
+        CoreApi api;
+        QVERIFY(api.load(REALCORE_PATH));
+        const QImage shown = PhotoReader(&api, m_tmp.filePath("tiles-raw")).read(path, 2000);
+        QCOMPARE(shown.size(), QSize(200, 400));
+    }
+
+    void qmlGridShowsRealItems() {
+        LibraryController lib;
+        QVERIFY(lib.start(REALCORE_PATH, m_tmp.filePath("fotoz.db")));
+        Shell shell(lib, m_tmp.filePath("tiles"));
+        QVERIFY2(shell.win, qPrintable(shell.warnings.join("\n")));
+        QTRY_VERIFY(shell.shows("grid"));
+        QTRY_COMPARE(lib.assets()->rowCount(), 2);
+        QTest::qWait(300);                                               // let the tiles arrive
+        QVERIFY2(shell.warnings.isEmpty(), qPrintable(shell.warnings.join("\n")));
     }
 
     // Desktop: a file copied into a watched folder shows up without any tap (inotify via QFileSystemWatcher),
@@ -186,46 +254,97 @@ private slots:
         QCOMPARE(lib.watchedFolders(), 0);
     }
 
-    // The desktop UI: folder picker present, keyboard moves through the viewer, zero QML warnings.
+    // The desktop UI: words down the left, folder picker present, the keyboard goes everywhere, zero QML warnings.
     void qmlDesktopMode() {
-        QQuickStyle::setStyle("Default");
         QSettings().clear();
+        QSettings().setValue("sources", QStringList{m_photos});
         LibraryController lib;
         lib.setDesktop(true);
         QVERIFY(lib.start(REALCORE_PATH, m_tmp.filePath("fotoz.db")));
-        QSignalSpy done(&lib, &LibraryController::syncFinished);
         QTRY_VERIFY_WITH_TIMEOUT(!lib.syncing(), 30000);
-        QQmlApplicationEngine engine;
-        QStringList warnings;
-        QObject::connect(&engine, &QQmlApplicationEngine::warnings, [&](const QList<QQmlError> &w) { for (const auto &e : w) warnings << e.toString(); });
-        engine.rootContext()->setContextProperty("Library", &lib);
-        engine.rootContext()->setContextProperty("AppVersion", QStringLiteral(FOTOZ_VERSION));
-        engine.load(QUrl("qrc:/qml/Main.qml"));
-        QVERIFY(!engine.rootObjects().isEmpty());
-        auto *win = qobject_cast<QQuickWindow *>(engine.rootObjects().first());
-        QCOMPARE(win->width(), 1100);
-        win->show();
-        QVERIFY(QTest::qWaitForWindowExposed(win));
-        auto *loader = win->findChild<QQuickItem *>("pickerLoader");
-        QVERIFY(loader);
-        QCOMPARE(loader->property("status").toInt(), 1);                 // Loader.Ready: Qt.labs.platform is available
-        QVERIFY(win->findChild<QQuickItem *>("watchCheck")->isVisible());
-        QVERIFY(win->findChild<QQuickItem *>("chooseFolderButton")->isVisible());
-        QVERIFY(QMetaObject::invokeMethod(win->findChild<QQuickItem *>("allPhotosButton"), "clicked"));
-        QTRY_VERIFY(win->findChild<QQuickItem *>("grid"));
-        QTRY_VERIFY(win->findChild<QQuickItem *>("grid")->property("count").toInt() >= 2);
-        QVERIFY(QMetaObject::invokeMethod(win->findChild<QQuickItem *>("gridPage"), "openViewer", Q_ARG(int, 0)));
-        QTRY_VERIFY(win->findChild<QQuickItem *>("viewer"));
-        auto *viewer = win->findChild<QQuickItem *>("viewer");
-        QTest::qWait(200);
-        QCOMPARE(viewer->property("currentIndex").toInt(), 0);
-        QTest::keyClick(win, Qt::Key_Right);
-        QTRY_COMPARE(viewer->property("currentIndex").toInt(), 1);
-        QTest::keyClick(win, Qt::Key_Left);
+        QTest::qWait(50);
+        QTRY_VERIFY_WITH_TIMEOUT(!lib.syncing(), 30000);
+        Shell shell(lib, m_tmp.filePath("tiles"));
+        QVERIFY2(shell.win, qPrintable(shell.warnings.join("\n")));
+        QCOMPARE(shell.win->width(), 1180);
+        QVERIFY(shell.shows("rail"));
+        auto *picker = shell.win->findChild<QObject *>("pickerLoader");
+        QVERIFY(picker);
+        QCOMPARE(picker->property("status").toInt(), 1);                 // Loader.Ready: this Qt has a folder dialog
+        QTRY_VERIFY(lib.assets()->rowCount() >= 2);
+        shell.win->requestActivate();
+
+        // Grid to viewer to grid with keys alone.
+        QTest::keyClick(shell.win, Qt::Key_Right);
+        QTest::keyClick(shell.win, Qt::Key_Return);
+        QTRY_VERIFY(shell.shows("viewer"));
+        QQuickItem *viewer = shell.item("viewer");
         QTRY_COMPARE(viewer->property("currentIndex").toInt(), 0);
-        QTest::keyClick(win, Qt::Key_Escape);                            // back to the grid
-        QTRY_VERIFY(!win->findChild<QQuickItem *>("viewer"));
-        QVERIFY2(warnings.isEmpty(), qPrintable(warnings.join("\n")));
+        QTest::keyClick(shell.win, Qt::Key_Right);
+        QTRY_COMPARE(viewer->property("currentIndex").toInt(), 1);
+        QTest::keyClick(shell.win, Qt::Key_Left);
+        QTRY_COMPARE(viewer->property("currentIndex").toInt(), 0);
+        QTest::keyClick(shell.win, Qt::Key_I);
+        QTRY_VERIFY(shell.shows("details"));
+        QTest::keyClick(shell.win, Qt::Key_Escape);
+        QTRY_VERIFY(!shell.shows("viewer"));
+
+        // Search from the keyboard, and out again.
+        const int all = lib.assets()->rowCount();
+        QTest::keySequence(shell.win, QKeySequence::Find);
+        QTRY_VERIFY(shell.item("searchField")->hasActiveFocus());
+        for (const char c : {'b', 'e', 't', 'a'}) QTest::keyClick(shell.win, c);
+        QTRY_COMPARE(lib.assets()->rowCount(), 1);
+        QTest::keyClick(shell.win, Qt::Key_Escape);
+        QTRY_COMPARE(lib.assets()->rowCount(), all);
+
+        // Delete on a photo, then Undo.
+        QTest::keyClick(shell.win, Qt::Key_Home);
+        QTest::keyClick(shell.win, Qt::Key_Delete);
+        QTRY_COMPARE(lib.assets()->rowCount(), all - 1);
+        QTest::keySequence(shell.win, QKeySequence::Undo);
+        QTRY_COMPARE(lib.assets()->rowCount(), all);
+
+        QVERIFY(shell.click("settingsButton"));
+        QTRY_VERIFY(shell.shows("watchCheck"));
+        QVERIFY(shell.shows("addFolderButton"));
+        QTest::keyClick(shell.win, Qt::Key_Escape);
+        QTRY_VERIFY(!shell.shows("settingsPage"));
+        QVERIFY2(shell.warnings.isEmpty(), qPrintable(shell.warnings.join("\n")));
+        QSettings().clear();
+    }
+
+    // Pictures of the real app on real photos, for a person to look at. Off unless FOTOZ_SHOTS names a folder of photos
+    // and FOTOZ_SHOTS_OUT a place to put them.
+    void pictures() {
+        const QString from = qEnvironmentVariable("FOTOZ_SHOTS"), out = qEnvironmentVariable("FOTOZ_SHOTS_OUT");
+        if (from.isEmpty()) QSKIP("FOTOZ_SHOTS not set");
+        QSettings().clear();
+        LibraryController lib;
+        lib.setDesktop(qEnvironmentVariable("FOTOZ_SHOTS_PHONE").isEmpty());
+        QVERIFY(lib.start(REALCORE_PATH, m_tmp.filePath("shots.db")));
+        Shell shell(lib, m_tmp.filePath("tiles-shots"));
+        const auto shot = [&](const char *name) { QTest::qWait(700); QVERIFY(shell.win->grabWindow().save(out + "/" + name + ".png")); };
+        shot("1-welcome");
+        QSignalSpy done(&lib, &LibraryController::syncFinished);
+        lib.addFolder(from);
+        QTRY_VERIFY_WITH_TIMEOUT(done.count() == 1 && !lib.syncing(), 60000);
+        QTest::qWait(5000);
+        shot("2-grid");
+        lib.setFavorite({lib.assets()->idAt(1), lib.assets()->idAt(4)}, true);
+        lib.toggleSelected(2); lib.toggleSelected(3);
+        shot("3-selecting");
+        lib.clearSelection();
+        QVERIFY(QMetaObject::invokeMethod(shell.win, "openViewer", Q_ARG(QVariant, 1)));
+        shot("4-viewer");
+        QMetaObject::invokeMethod(shell.win, "closeViewer");
+        lib.trash({lib.assets()->idAt(0), lib.assets()->idAt(3)});
+        lib.openAlbum("TRASH", "Trash");
+        shot("5-trash");
+        lib.showTimeline();
+        if (!lib.desktop()) { shell.click("menuButton"); shot("6-room"); return; }
+        shell.click("settingsButton");
+        shot("6-settings");
     }
 };
 

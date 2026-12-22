@@ -202,6 +202,31 @@ class DesktopLibraryTest {
     }
 
     @Test
+    fun `in a folder that can't be changed a trashed photo is hidden, its file untouched, and it comes back`() {
+        val file = photo("a.jpg")
+        photo("b.jpg")
+        scan()
+        val a = id("a.jpg")
+        op("favorite", a)
+        if (!pictures.setWritable(false) || runCatching { File(pictures, "probe").createNewFile() }.getOrDefault(false).also { File(pictures, "probe").delete() }) return   // root, or Windows
+        try {
+            assertEquals(emptyList(), op("trash", a).failures())
+            assertEquals(listOf("b.jpg"), names())
+            assertEquals(listOf("a.jpg"), names("TRASH"))
+            assertTrue(file.exists())
+            scan()
+            assertEquals(listOf("a.jpg"), names("TRASH"), "reading the folder again doesn't bring it back")
+            assertEquals(listOf("Fotoz may not delete files in this folder"), op("delete", a).failures())
+            op("empty_trash")
+            assertTrue(file.exists())
+            op("restore", a)
+            assertEquals(listOf("a.jpg"), names("FAVORITES"))
+        } finally {
+            pictures.setWritable(true)
+        }
+    }
+
+    @Test
     fun `removing a library folder touches no file, and its marks come back with it`() {
         photo("a.jpg"); val b = photo("b.jpg")
         scan()
@@ -250,7 +275,8 @@ class DesktopLibraryTest {
 
     @Test
     fun `bad calls come back as errors, never exceptions`() {
-        assertEquals(0L, JvmBridge.open("${home.slashed}/missing/fotoz.db".encodeToByteArray()))
+        // A file where the folder should be. (A folder that is merely missing is made by Room itself on the JVM.)
+        assertEquals(0L, JvmBridge.open("${photo("a.jpg").slashed}/fotoz.db".encodeToByteArray()))
         assertNull(JvmBridge.queryPageJson(99, null, null))
         assertNull(JvmBridge.opsJson(99, null))
         assertEquals(BridgeStatus.INVALID_HANDLE, JvmBridge.sync(99, null, arrayOfNulls(1)))

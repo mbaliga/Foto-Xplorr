@@ -18,8 +18,10 @@ bool CoreApi::load(const QString &path)
     f_folders = reinterpret_cast<FoldersFn>(sym("fotoz_folders"));
     f_detail = reinterpret_cast<DetailFn>(sym("fotoz_asset_detail"));
     f_sync = reinterpret_cast<SyncFn>(sym("fotoz_sync_start"));
+    f_ops = reinterpret_cast<OpsFn>(sym("fotoz_ops_run"));
+    f_raw = reinterpret_cast<RawFn>(sym("fotoz_raw_preview"));
     f_free = reinterpret_cast<FreeFn>(sym("fotoz_free_string"));
-    if (!f_open || !f_close || !f_caps || !f_query || !f_folders || !f_detail || !f_sync || !f_free) {
+    if (!f_open || !f_close || !f_caps || !f_query || !f_folders || !f_detail || !f_sync || !f_ops || !f_raw || !f_free) {
         m_error = QStringLiteral("libfotozcore at %1 is missing required symbols (version mismatch?)").arg(path);
         return false;
     }
@@ -70,6 +72,17 @@ QJsonObject CoreApi::folders(void *h, bool showVideos) const
 }
 
 QJsonObject CoreApi::assetDetail(void *h, qint64 assetId) const { return takeJson(f_detail(h, assetId)); }
+
+QJsonObject CoreApi::ops(void *h, const QJsonObject &request) const
+{
+    const QByteArray req = compact(request);
+    return takeJson(f_ops(h, req.constData()));
+}
+
+QJsonObject CoreApi::rawPreview(const QString &path) const
+{
+    return m_loaded ? takeJson(f_raw(path.toUtf8().constData())) : QJsonObject{{QStringLiteral("error"), QStringLiteral("no core")}};
+}
 
 int CoreApi::syncStart(void *h, const QJsonObject &source, SyncCallback cb, void *user) const
 {

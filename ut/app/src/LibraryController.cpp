@@ -41,6 +41,19 @@ LibraryController::LibraryController(QObject *parent) : QObject(parent)
     m_watchDelay.setInterval(3000);
     connect(&m_watchDelay, &QTimer::timeout, this, &LibraryController::onWatchTimer);
     connect(&m_watcher, &QFileSystemWatcher::directoryChanged, this, &LibraryController::onDirChanged);
+    m_fill.setInterval(10);
+    connect(&m_fill, &QTimer::timeout, this, &LibraryController::fillMore);
+    connect(&m_assets, &AssetModel::countChanged, this, [this] { if (m_assets.canFetchMore({}) && !m_fill.isActive()) m_fill.start(); });
+    // The first scan of a big library takes a while; what it has found so far is worth seeing.
+    m_peek.setInterval(1500);
+    connect(&m_peek, &QTimer::timeout, this, [this] { if (m_syncing && m_assets.rowCount() < 2000) { refreshFolders(); m_assets.refresh(); } });
+}
+
+// The rest of the album arrives in the background, a page at a time, so the scrubber covers the whole library.
+void LibraryController::fillMore()
+{
+    if (!m_assets.canFetchMore({})) { m_fill.stop(); return; }
+    m_assets.fetchMore({});
 }
 
 int LibraryController::qtMajor() const { return QT_VERSION_MAJOR; }
@@ -168,16 +181,53 @@ QString LibraryController::normalise(const QString &pathOrUrl) const
     QString p = pathOrUrl.trimmed();
     if (p.startsWith(QLatin1String("file://"))) p = QUrl(p).toLocalFile();
     if (p.startsWith(QLatin1String("~/"))) p = QDir::homePath() + p.mid(1);
-    return QDir::cleanPath(p);
+    return p.isEmpty() ? p : QDir::cleanPath(QDir::fromNativeSeparators(p));
 }
 
 void LibraryController::addFolder(const QString &pathOrUrl)
 {
     const QString p = normalise(pathOrUrl);
     if (p.isEmpty() || !ready()) return;
-    if (m_syncing) { setMessage(tr("A scan is already running.")); return; }
     if (!QDir(p).exists()) { setMessage(tr("Not a folder: %1").arg(p)); emit syncFinished(p, false, 0, false); return; }
+    for (const QString &s : m_sources) {
+        if (p.startsWith(s + QLatin1Char('/'))) { setMessage(tr("%1 is already in your library.").arg(QFileInfo(p).fileName())); return; }
+    }
+    if (m_syncing) { if (!m_waiting.contains(p)) m_waiting << p; return; }
     runSync({p});
+}
+
+void LibraryController::addUsualFolders()
+{
+    QStringList usual{defaultPicturesPath()};
+    const QString videos = QStandardPaths::writableLocation(QStandardPaths::MoviesLocation);
+    if (videos != usual.first() && !videos.startsWith(usual.first() + QLatin1Char('/'))) usual << videos;
+    bool any = false;
+    for (const QString &p : usual) {
+        // Neither is made if it isn't there, and a home folder standing in for a missing one is not what was asked for.
+        if (p.isEmpty() || QDir(p) == QDir::home() || !QDir(p).exists()) continue;
+        addFolder(p);
+        any = true;
+    }
+    if (!any) setMessage(tr("There is no Pictures folder here. Choose a folder instead."));
+}
+
+void LibraryController::removeFolder(const QString &path)
+{
+    if (!ready() || !m_sources.contains(path)) return;
+    if (m_syncing) { setMessage(tr("Fotoz is still reading your folders. Try again in a moment.")); return; }
+    m_api.ops(m_handle, QJsonObject{{QStringLiteral("op"), QStringLiteral("forget_folder")}, {QStringLiteral("path"), path}});
+    m_sources.removeAll(path);
+    saveSources();
+    rebuildWatches();
+    refreshFolders();
+    clearSelection();
+    m_assets.refresh();
+}
+
+void LibraryController::saveSources()
+{
+    QSettings().setValue(QStringLiteral("sources"), m_sources);
+    emit sourcesChanged();
 }
 
 void LibraryController::rescanAll()
@@ -192,8 +242,10 @@ void LibraryController::runSync(const QStringList &paths)
     delete m_worker;
     m_worker = new Worker;
     m_syncing = true;
+    m_movedDuringSync = false;
     emit syncingChanged();
-    setMessage(tr("Scanning %1 ...").arg(paths.join(QStringLiteral(", "))));
+    m_peek.start();
+    setMessage({});
     const CoreApi *api = &m_api;
     void *handle = m_handle;
     QPointer<LibraryController> self(this);
@@ -224,17 +276,23 @@ void LibraryController::onSyncDone(const QString &path, int status, const QStrin
     const bool full = o.value(QStringLiteral("fullyEnumerated")).toBool();
     if (ok) {
         if (!m_sources.contains(path)) {
+            // A folder that contains ones already in the library replaces them, or every photo in them would show twice.
+            const QStringList before = m_sources;
+            for (const QString &s : before) {
+                if (!s.startsWith(path + QLatin1Char('/'))) continue;
+                m_api.ops(m_handle, QJsonObject{{QStringLiteral("op"), QStringLiteral("forget_folder")}, {QStringLiteral("path"), s}});
+                m_sources.removeAll(s);
+            }
             m_sources.append(path);
-            QSettings().setValue(QStringLiteral("sources"), m_sources);
-            emit sourcesChanged();
+            saveSources();
         }
-        setMessage(full ? tr("%1: %2 photos and videos found.").arg(path).arg(seen)
-                        : tr("%1: %2 found, but some folders could not be read, so nothing was removed from the library.").arg(path).arg(seen));
+        setMessage(full ? tr("%1 photos and videos in %2").arg(QLocale().toString(seen), QFileInfo(path).fileName())
+                        : tr("%1 photos and videos in %2. Some folders inside it couldn't be read.").arg(QLocale().toString(seen), QFileInfo(path).fileName()));
     } else {
-        setMessage(tr("Scan of %1 failed: %2").arg(path, o.value(QStringLiteral("error")).toString(tr("unknown error (status %1)").arg(status))));
+        setMessage(tr("Reading %1 failed. Is it still there?").arg(QFileInfo(path).fileName()));
     }
     refreshFolders();
-    reloadCurrent();
+    m_assets.refresh();
     rebuildWatches();
     emit syncFinished(path, ok, seen, full);
 }
@@ -242,7 +300,16 @@ void LibraryController::onSyncDone(const QString &path, int status, const QStrin
 void LibraryController::onBatchDone()
 {
     m_syncing = false;
+    m_peek.stop();
     emit syncingChanged();
+    if (!m_waiting.isEmpty()) {
+        const QStringList next = m_waiting;
+        m_waiting.clear();
+        runSync(next);
+    } else if (m_movedDuringSync && !m_sources.isEmpty()) {
+        // A photo moved to or from the trash while its folder was being read may have been seen in both places.
+        runSync(m_sources);
+    }
 }
 
 void LibraryController::refreshFolders()
@@ -256,26 +323,38 @@ void LibraryController::refreshFolders()
 void LibraryController::reloadCurrent()
 {
     if (!ready()) return;
+    clearSelection();
     m_assets.reset(m_handle, m_album, m_folderKey, m_query, m_title, m_showVideos);
+}
+
+void LibraryController::show(const QString &album, const QString &folderKey, const QString &title)
+{
+    m_album = album; m_folderKey = folderKey; m_query.clear(); m_title = title;
+    reloadCurrent();
+    emit viewChanged();
 }
 
 void LibraryController::openFolder(const QString &folderKey, const QString &name)
 {
-    m_album = QStringLiteral("FOLDER"); m_folderKey = folderKey; m_query.clear(); m_title = name;
-    reloadCurrent();
+    show(QStringLiteral("FOLDER"), folderKey, name);
+}
+
+void LibraryController::openAlbum(const QString &album, const QString &title)
+{
+    show(album, {}, title);
 }
 
 void LibraryController::showTimeline()
 {
-    m_album = QStringLiteral("EVERYDAY"); m_folderKey.clear(); m_query.clear(); m_title = tr("All photos");
-    reloadCurrent();
+    show(QStringLiteral("EVERYDAY"), {}, tr("Photos"));
 }
 
 void LibraryController::search(const QString &text)
 {
+    if (text == m_query) return;
     m_query = text;
-    if (m_album == QLatin1String("FOLDER") && m_folderKey.isEmpty()) m_album = QStringLiteral("EVERYDAY");
     reloadCurrent();
+    emit viewChanged();
 }
 
 QString LibraryController::humanSize(qint64 bytes) const
@@ -286,6 +365,159 @@ QString LibraryController::humanSize(qint64 bytes) const
 QString LibraryController::humanDate(qint64 ms) const
 {
     return ms <= 0 ? QString() : QLocale().toString(QDateTime::fromMSecsSinceEpoch(ms), QLocale::ShortFormat);
+}
+
+QString LibraryController::humanLength(qint64 ms) const
+{
+    if (ms <= 0) return {};
+    const qint64 s = (ms + 500) / 1000;
+    const QString tail = QStringLiteral("%1").arg(s % 60, 2, 10, QLatin1Char('0'));
+    return s < 3600 ? QStringLiteral("%1:%2").arg(s / 60).arg(tail)
+                    : QStringLiteral("%1:%2:%3").arg(s / 3600).arg(s / 60 % 60, 2, 10, QLatin1Char('0')).arg(tail);
+}
+
+// ---- what a person can do to photos --------------------------------------------------------------
+
+QSet<qint64> LibraryController::run(const QString &op, const QVariantList &ids, bool value)
+{
+    QSet<qint64> done;
+    if (!ready()) return done;
+    QJsonArray list;
+    for (const QVariant &id : ids) list.append(static_cast<double>(id.toLongLong()));
+    const QJsonObject r = m_api.ops(m_handle, QJsonObject{{QStringLiteral("op"), op}, {QStringLiteral("assetIds"), list}, {QStringLiteral("value"), value}});
+    if (r.contains(QStringLiteral("error"))) { setMessage(r.value(QStringLiteral("error")).toString()); return done; }
+    const QJsonArray ok = r.value(QStringLiteral("done")).toArray(), failed = r.value(QStringLiteral("failed")).toArray();
+    for (const QJsonValue &v : ok) done.insert(static_cast<qint64>(v.toDouble()));
+    if (failed.isEmpty()) setMessage({});
+    else setMessage(tr("%n photo(s) left as they were: %1", nullptr, failed.size()).arg(failed.first().toObject().value(QStringLiteral("reason")).toString()));
+    if (m_syncing) m_movedDuringSync = true;
+    return done;
+}
+
+int LibraryController::trash(const QVariantList &ids)
+{
+    const QSet<qint64> done = run(QStringLiteral("trash"), ids);
+    if (done.isEmpty()) return 0;
+    m_lastTrashed.clear();
+    for (qint64 id : done) m_lastTrashed.append(id);
+    if (m_album != QLatin1String("TRASH")) m_assets.removeIds(done);
+    clearSelection();
+    refreshFolders();
+    emit undoChanged();
+    emit trashed(done.size());
+    return done.size();
+}
+
+int LibraryController::undoTrash()
+{
+    const QVariantList ids = m_lastTrashed;
+    m_lastTrashed.clear();
+    emit undoChanged();
+    return ids.isEmpty() ? 0 : restore(ids);
+}
+
+int LibraryController::restore(const QVariantList &ids)
+{
+    const QSet<qint64> done = run(QStringLiteral("restore"), ids);
+    if (done.isEmpty()) return 0;
+    clearSelection();
+    if (m_album == QLatin1String("TRASH")) m_assets.removeIds(done);
+    else m_assets.refresh();
+    refreshFolders();
+    return done.size();
+}
+
+int LibraryController::deleteForGood(const QVariantList &ids)
+{
+    const QSet<qint64> done = run(QStringLiteral("delete"), ids);
+    m_assets.removeIds(done);
+    clearSelection();
+    return done.size();
+}
+
+int LibraryController::emptyTrash()
+{
+    const QSet<qint64> done = run(QStringLiteral("empty_trash"), {});
+    m_assets.removeIds(done);
+    clearSelection();
+    if (!m_lastTrashed.isEmpty()) { m_lastTrashed.clear(); emit undoChanged(); }
+    return done.size();
+}
+
+void LibraryController::setFavorite(const QVariantList &ids, bool on)
+{
+    // An unmarked photo stays in Favourites until the album is opened again: it is easier to undo a slip of the finger.
+    m_assets.setFavorite(run(QStringLiteral("favorite"), ids, on), on);
+}
+
+int LibraryController::setArchived(const QVariantList &ids, bool on)
+{
+    const QSet<qint64> done = run(QStringLiteral("archive"), ids, on);
+    if (done.isEmpty()) return 0;
+    // Archived photos show only in Archived, so either way they leave the album on screen.
+    m_assets.removeIds(done);
+    clearSelection();
+    refreshFolders();
+    return done.size();
+}
+
+// ---- selection -------------------------------------------------------------------------------------
+
+void LibraryController::toggleSelected(int row)
+{
+    const qint64 id = m_assets.idAt(row);
+    if (!id) return;
+    if (!m_selected.remove(id)) m_selected.insert(id);
+    m_anchor = row;
+    changeSelection();
+}
+
+void LibraryController::selectTo(int row)
+{
+    if (m_anchor < 0 || m_anchor >= m_assets.rowCount()) { toggleSelected(row); return; }
+    for (int i = qMin(m_anchor, row); i <= qMax(m_anchor, row); ++i)
+        if (const qint64 id = m_assets.idAt(i)) m_selected.insert(id);
+    changeSelection();
+}
+
+void LibraryController::selectAll()
+{
+    m_assets.fetchAll();
+    for (int i = 0; i < m_assets.rowCount(); ++i) m_selected.insert(m_assets.idAt(i));
+    changeSelection();
+}
+
+void LibraryController::clearSelection()
+{
+    m_anchor = -1;
+    if (m_selected.isEmpty()) return;
+    m_selected.clear();
+    changeSelection();
+}
+
+QVariantList LibraryController::selectedIds() const
+{
+    QVariantList out;
+    for (int i = 0; i < m_assets.rowCount(); ++i)   // in the order they are seen
+        if (m_selected.contains(m_assets.idAt(i))) out.append(m_assets.idAt(i));
+    return out;
+}
+
+QStringList LibraryController::selectedPaths() const
+{
+    QStringList out;
+    for (int i = 0; i < m_assets.rowCount(); ++i)
+        if (m_selected.contains(m_assets.idAt(i))) out.append(m_assets.data(m_assets.index(i), AssetModel::PathRole).toString());
+    return out;
+}
+
+bool LibraryController::keepVideoTile(const QString &tileAddress, const QVariant &image)
+{
+    // image://photo/tile/<revision>/<path>, as AssetModel wrote it
+    const QStringList parts = tileAddress.section(QStringLiteral("image://photo/tile/"), 1).split(QLatin1Char('/'));
+    const QImage frame = image.value<QImage>();
+    if (!m_keepTile || parts.size() != 2 || frame.isNull()) return false;
+    return m_keepTile(QString::fromUtf8(QByteArray::fromBase64(parts.at(1).toLatin1(), QByteArray::Base64UrlEncoding)), parts.at(0), frame);
 }
 
 } // namespace fotoz

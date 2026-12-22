@@ -5,6 +5,7 @@ import com.fotoxplorr.core.db.entity.AuditLogEntity
 import com.fotoxplorr.core.db.entity.Availability
 import com.fotoxplorr.core.db.entity.SourceKind
 import com.fotoxplorr.core.db.folderKey
+import com.fotoxplorr.core.index.PhotoTrash
 import com.fotoxplorr.core.index.RestoreOutcome
 import com.fotoxplorr.core.index.TrashOutcome
 import com.fotoxplorr.core.index.fileUri
@@ -17,9 +18,9 @@ import kotlinx.serialization.encodeToString
  *
  * | op | does |
  * |---|---|
- * | `trash` | moves the files into Fotoz's own trash (`PhotoTrash`) and keeps them indexed |
+ * | `trash` | moves the files into Fotoz's own trash (`PhotoTrash`) and keeps them indexed. Where a folder can't be changed the file stays put and is only set aside: hidden everywhere but the trash |
  * | `restore` | puts them back |
- * | `delete` | deletes them for good. Only a photo that is already in the trash |
+ * | `delete` | deletes them for good. Only a photo whose file is already in the trash |
  * | `empty_trash` | the same for everything in the trash |
  * | `favorite`, `archive` | sets the mark to `value`, in the catalogue only |
  * | `forget_folder` | stops showing the library folder at `path`. Its files are not touched, and marks come back if it is added again |
@@ -100,7 +101,12 @@ private suspend fun LibraryHandle.trashOne(id: AssetId): String? {
     val root = rootOf(asset) ?: return "not in a library folder"
     val now = nowMillis()
     return when (val outcome = trash.moveToTrash(asset.locator, root, now)) {
-        is TrashOutcome.Failed -> outcome.reason
+        is TrashOutcome.Failed -> {
+            if (!outcome.folderLocked) return outcome.reason
+            // Set aside: the person wanted it out of sight, and that much is always possible.
+            db.assetDao().update(asset.copy(trashed = true, trashedAtMs = now))
+            null
+        }
         is TrashOutcome.Trashed -> {
             follow(asset, asset.copy(locator = outcome.path, trashed = true, trashedAtMs = now))
             null
@@ -111,6 +117,10 @@ private suspend fun LibraryHandle.trashOne(id: AssetId): String? {
 private suspend fun LibraryHandle.restoreOne(id: AssetId): String? {
     val asset = db.assetDao().get(id) ?: return GONE
     if (!asset.trashed) return null
+    if (PhotoTrash.holderOf(asset.locator) == null) {   // set aside: its file never moved
+        db.assetDao().update(asset.copy(trashed = false, trashedAtMs = null))
+        return null
+    }
     val root = rootOf(asset) ?: return "not in a library folder"
     return when (val outcome = trash.restore(asset.locator)) {
         is RestoreOutcome.Failed -> outcome.reason
@@ -147,6 +157,7 @@ private suspend fun LibraryHandle.follow(before: AssetEntity, after: AssetEntity
 private suspend fun LibraryHandle.deleteOne(id: AssetId): String? {
     val asset = db.assetDao().get(id) ?: return null   // already gone, which is what was asked for
     if (!asset.trashed) return "only a photo in the trash can be deleted for good"
+    if (PhotoTrash.holderOf(asset.locator) == null) return "Fotoz may not delete files in this folder"
     if (!trash.deleteForGood(asset.locator)) return "the file couldn't be deleted"
     db.assetDao().deletePermanently(id)
     return null

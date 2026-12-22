@@ -83,8 +83,8 @@ interface AssetDao {
      *  every scan. `reader_version` is `ms_generation_modified`, which a folder source uses for its facts reader's
      *  version (`LocalFacts.version`, `:core:index`). */
     @Query(
-        "SELECT locator, revision, ms_generation_modified AS reader_version, width, height, duration_ms, date_taken_ms " +
-            "FROM asset WHERE source_id = :sourceId",
+        "SELECT locator, revision, ms_generation_modified AS reader_version, width, height, duration_ms, date_taken_ms, " +
+            "trashed, trashed_at_ms FROM asset WHERE source_id = :sourceId",
     )
     suspend fun knownFactsForSource(sourceId: SourceId): List<KnownFacts>
 
@@ -119,4 +119,6 @@ data class KnownFacts(
     @ColumnInfo(name = "height") val height: Int,
     @ColumnInfo(name = "duration_ms") val durationMs: Long,
     @ColumnInfo(name = "date_taken_ms") val dateTakenMs: Long,
+    @ColumnInfo(name = "trashed") val trashed: Boolean,
+    @ColumnInfo(name = "trashed_at_ms") val trashedAtMs: Long?,
 )

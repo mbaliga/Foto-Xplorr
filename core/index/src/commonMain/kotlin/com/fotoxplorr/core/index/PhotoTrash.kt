@@ -14,7 +14,10 @@ data class TrashedFile(
 
 sealed interface TrashOutcome {
     data class Trashed(val path: String) : TrashOutcome
-    data class Failed(val reason: String) : TrashOutcome
+
+    /** [folderLocked] when the photo is there and fine but nothing in its folder may be changed: a read-only drive, or a
+     *  sandbox that lets the app look and not touch. */
+    data class Failed(val reason: String, val folderLocked: Boolean = false) : TrashOutcome
 }
 
 sealed interface RestoreOutcome {
@@ -64,17 +67,17 @@ class PhotoTrash(private val files: LocalFiles) {
         // plain rename works.
         var holder = base
         val below = path.substring(base.length + 1).split('/')
-        var reason = "the folder can't be changed"
+        var reason = LOCKED
         for (level in below.indices) {
             when (val attempt = moveInto(holder, path, entry, nowMs)) {
                 is Attempt.Done -> return TrashOutcome.Trashed(attempt.path)
                 Attempt.OtherVolume -> reason = "the file is on another drive"
-                Attempt.NoTrashHere -> reason = "the folder can't be changed"
-                Attempt.Refused -> return TrashOutcome.Failed("the folder can't be changed")
+                Attempt.NoTrashHere -> reason = LOCKED
+                Attempt.Refused -> return TrashOutcome.Failed(LOCKED, folderLocked = true)
             }
             holder = "$holder/${below[level]}"
         }
-        return TrashOutcome.Failed(reason)
+        return TrashOutcome.Failed(reason, folderLocked = reason == LOCKED)
     }
 
     private sealed interface Attempt {
@@ -205,6 +208,7 @@ class PhotoTrash(private val files: LocalFiles) {
     companion object {
         /** Hidden, and named for the app so that nobody has to wonder what it is. */
         const val FOLDER = ".fotoz-trash"
+        private const val LOCKED = "the folder can't be changed"
         private const val INFO = ".trashinfo"
         private const val MAX_NAMES = 10_000
         private const val MAX_RECORD = 64 * 1024

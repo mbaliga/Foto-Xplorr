@@ -4,6 +4,7 @@ import com.fotoxplorr.core.db.entity.SourceEntity
 import com.fotoxplorr.core.db.entity.SourceKind
 import com.fotoxplorr.core.db.entity.SourceState
 import com.fotoxplorr.core.index.LocalDirSource
+import com.fotoxplorr.core.index.PhotoTrash
 import com.fotoxplorr.core.index.SyncEngine
 import com.fotoxplorr.core.index.SyncResult
 import com.fotoxplorr.core.model.SourceId
@@ -73,12 +74,9 @@ internal suspend fun sync(library: LibraryHandle, requestText: String?, deliver:
         )
         requireNotNull(sources.get(SourceId(id)))
     }
-    val source = LocalDirSource(
-        path,
-        library.files,
-        trash = library.trash,
-        facts = HeaderFacts(library.db.assetDao().knownFactsForSource(row.sourceId)),
-    )
+    val known = library.db.assetDao().knownFactsForSource(row.sourceId)
+    val setAside = known.filter { it.trashed && PhotoTrash.holderOf(it.locator) == null }.associate { it.locator to (it.trashedAtMs ?: 0L) }
+    val source = LocalDirSource(path, library.files, trash = library.trash, facts = HeaderFacts(known), setAsideAtMs = setAside::get)
     val engine = SyncEngine(sources, library.db.assetDao(), library.db.assetUserDao())
     return when (val result = engine.sync(source, row, partialAccess = false, nowMs = nowMillis())) {
         is SyncResult.Completed -> done(

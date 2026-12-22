@@ -80,6 +80,11 @@ kotlin {
     }
 }
 
+tasks.withType<AbstractTestTask>().configureEach {
+    // The console is all there is to read from a CI run.
+    testLogging { exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL }
+}
+
 // The jars `ut/jvmcore/shim.cpp` puts on its class path: this module and everything it needs, nothing else.
 tasks.register<Sync>("jvmCoreJars") {
     from(tasks.named("jvmJar"))

@@ -82,15 +82,16 @@ jobs:
           sudo apt-get install -y --no-install-recommends cmake ninja-build g++ file desktop-file-utils appstream python3-yaml \
             qtbase5-dev qtdeclarative5-dev qtquickcontrols2-5-dev qtdeclarative5-dev-tools \
             qml-module-qtquick2 qml-module-qtquick-controls2 qml-module-qtquick-layouts qml-module-qtquick-window2 \
-            qml-module-qtquick-templates2 qml-module-qt-labs-platform \
+            qml-module-qtquick-templates2 qml-module-qt-labs-platform qml-module-qtmultimedia \
             qt6-base-dev qt6-declarative-dev qt6-declarative-dev-tools \
             qml6-module-qtquick qml6-module-qtquick-controls qml6-module-qtquick-layouts qml6-module-qtquick-window \
-            qml6-module-qtquick-templates qml6-module-qtquick-dialogs qml6-module-qtqml-workerscript libgl1-mesa-dri
+            qml6-module-qtquick-templates qml6-module-qtquick-dialogs qml6-module-qtqml-workerscript qml6-module-qtmultimedia \
+            gstreamer1.0-plugins-good gstreamer1.0-libav qt6-image-formats-plugins libgl1-mesa-dri
       - name: Static gates (offline identity, desktop entry, AppStream, Flatpak sandbox promises)
         run: |
           ./ut/scripts/verify-offline.sh
           ./linux/scripts/verify-linux.sh
-          qmllint $(ls ut/app/qml/*.qml | grep -v FolderPicker6)
+          qmllint $(ls ut/app/qml/*.qml | grep -v '6.qml')
       - name: Bridge tests (linuxX64, real Room/SQLite) and linux/arm64 compile
         run: |
           set -o pipefail
@@ -227,7 +228,8 @@ jobs:
           sudo apt-get install -y --no-install-recommends cmake ninja-build g++ file \
             qt6-base-dev qt6-declarative-dev qt6-declarative-dev-tools \
             qml6-module-qtquick qml6-module-qtquick-controls qml6-module-qtquick-layouts qml6-module-qtquick-window \
-            qml6-module-qtquick-templates qml6-module-qtquick-dialogs qml6-module-qtqml-workerscript libgl1-mesa-dri
+            qml6-module-qtquick-templates qml6-module-qtquick-dialogs qml6-module-qtqml-workerscript qml6-module-qtmultimedia \
+            gstreamer1.0-plugins-good gstreamer1.0-libav qt6-image-formats-plugins libgl1-mesa-dri
           file ut/app/prebuilt/arm64/libfotozcore.so
       - name: Shell + tests against the REAL arm64 core
         run: |

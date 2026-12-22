@@ -190,7 +190,8 @@ class PhotoTrashTest {
         )
         val path = write("Trip/a.jpg", "a")
         for ((what, files) in failures) {
-            assertIs<TrashOutcome.Failed>(PhotoTrash(files).moveToTrash(path, rootPath, 1), what)
+            val outcome = assertIs<TrashOutcome.Failed>(PhotoTrash(files).moveToTrash(path, rootPath, 1), what)
+            assertEquals(!what.startsWith("other volume"), outcome.folderLocked, what)
             assertEquals("a", read(path), what)
             val litter = root.walkTopDown().filter { it.isFile && it.path.replace('\\', '/') != path }.toList()
             assertEquals(emptyList(), litter, what)
