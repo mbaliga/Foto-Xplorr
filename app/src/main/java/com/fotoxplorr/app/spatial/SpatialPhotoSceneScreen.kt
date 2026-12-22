@@ -72,7 +72,8 @@ import kotlin.math.sin
 import com.fotoxplorr.app.ui.HelpCopy
 
 private enum class SpatialDistanceFilter(val label: String, val maximumMeters: Double?) {
-    NEARBY("1 km", 1_000.0),
+    // The nearest range is wider than an approximate fix is loose (about 2 km).
+    NEARBY("5 km", 5_000.0),
     CITY("25 km", 25_000.0),
     REGION("250 km", 250_000.0),
     ALL("All", null),
@@ -131,9 +132,6 @@ fun SpatialPhotoSceneScreen(
     fun requestLocation() {
         val granted = ContextCompat.checkSelfPermission(
             context,
-            Manifest.permission.ACCESS_FINE_LOCATION,
-        ) == PackageManager.PERMISSION_GRANTED || ContextCompat.checkSelfPermission(
-            context,
             Manifest.permission.ACCESS_COARSE_LOCATION,
         ) == PackageManager.PERMISSION_GRANTED
         if (granted) {
@@ -143,10 +141,7 @@ fun SpatialPhotoSceneScreen(
             }
         } else {
             permissionLauncher.launch(
-                arrayOf(
-                    Manifest.permission.ACCESS_FINE_LOCATION,
-                    Manifest.permission.ACCESS_COARSE_LOCATION,
-                ),
+                arrayOf(Manifest.permission.ACCESS_COARSE_LOCATION),
             )
         }
     }
@@ -464,31 +459,41 @@ internal fun bearingLabel(degrees: Float): String {
 
 private val CARDINALS = listOf("N", "NE", "E", "SE", "S", "SW", "W", "NW")
 
+/**
+ * Where to ask for an APPROXIMATE position, the only kind this app may read: which way photos lie
+ * from here does not need a street address, and Google Play wants the smallest scope that works.
+ * Before Android 12 the GPS and fused providers refuse an app without the precise permission, so
+ * only the network provider is asked there; from 12 they answer with a coarsened fix.
+ */
+internal fun approximateLocationProvider(sdk: Int, isEnabled: (String) -> Boolean): String? {
+    val usable = if (sdk >= Build.VERSION_CODES.S) {
+        listOf(LocationManager.NETWORK_PROVIDER, LocationManager.FUSED_PROVIDER, LocationManager.GPS_PROVIDER)
+    } else {
+        listOf(LocationManager.NETWORK_PROVIDER)
+    }
+    return usable.firstOrNull(isEnabled)
+}
+
 private fun resolveCurrentLocation(
     context: Context,
     callback: (Location?, String?) -> Unit,
 ) {
-    val fine = ContextCompat.checkSelfPermission(
-        context,
-        Manifest.permission.ACCESS_FINE_LOCATION,
-    ) == PackageManager.PERMISSION_GRANTED
     val coarse = ContextCompat.checkSelfPermission(
         context,
         Manifest.permission.ACCESS_COARSE_LOCATION,
     ) == PackageManager.PERMISSION_GRANTED
-    if (!fine && !coarse) {
+    if (!coarse) {
         callback(null, "Location permission is required for the relative spatial scene.")
         return
     }
 
     val manager = context.getSystemService(Context.LOCATION_SERVICE) as LocationManager
-    val provider = when {
-        fine && manager.isProviderEnabled(LocationManager.GPS_PROVIDER) -> LocationManager.GPS_PROVIDER
-        manager.isProviderEnabled(LocationManager.NETWORK_PROVIDER) -> LocationManager.NETWORK_PROVIDER
-        else -> manager.allProviders.firstOrNull()
+    val provider = approximateLocationProvider(Build.VERSION.SDK_INT) { name ->
+        // Asking about a provider the phone does not have throws on some versions.
+        runCatching { manager.isProviderEnabled(name) }.getOrDefault(false)
     }
     if (provider == null) {
-        callback(null, "No location provider is enabled.")
+        callback(null, "Turn on location in Android settings, then try again.")
         return
     }
 
