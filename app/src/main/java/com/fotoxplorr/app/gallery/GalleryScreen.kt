@@ -790,9 +790,11 @@ private fun GalleryBrowser(
             state.assets.filter { asset ->
                 asset.id in state.library.collections.firstOrNull { it.id == current.id }?.mediaIds.orEmpty() &&
                     !asset.isTrashed &&
-                    // A collection is a curated list, not the timeline, so archived/sensitive
-                    // items the user put there on purpose still show -- but a locked folder is
-                    // never optional, so that part of the one visibility filter still applies.
+                    // Archived items show in the Archived album only (owner decision 2).
+                    asset.id !in state.library.archivedIds &&
+                    // A collection is a curated list, not the timeline, so sensitive items the
+                    // user put there on purpose still show -- but a locked folder is never
+                    // optional, so that part of the one visibility filter still applies.
                     asset.isPrivacyVisible(state.lockedFolders, state.unlockedFolders) &&
                     asset.matchesGallerySearch(query, state.library.tagsFor(asset.id), state.recognition, state.favoriteIds, state.animatedIds, state.library.archivedIds)
             },
@@ -814,6 +816,7 @@ private fun GalleryBrowser(
             state.assets.filter { asset ->
                 current.tag in state.library.tagsFor(asset.id) &&
                     !asset.isTrashed &&
+                    asset.id !in state.library.archivedIds &&
                     // Same rule as BrowserRoute.Collection just above: a tag view is a curated
                     // list too, but a locked folder is still never optional.
                     asset.isPrivacyVisible(state.lockedFolders, state.unlockedFolders) &&
