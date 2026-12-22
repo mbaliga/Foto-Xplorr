@@ -13,7 +13,7 @@ Item {
     x: -10000
 
     function want(photo) {
-        if (tried[photo.tile] || waiting.length > 200) return
+        if (tried[photo.tile] || waiting.length > 200 || !System.isHere(photo.path)) return
         tried[photo.tile] = true
         waiting.push(photo)
         next()

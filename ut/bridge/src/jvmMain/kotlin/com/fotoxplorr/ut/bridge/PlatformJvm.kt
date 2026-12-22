@@ -10,9 +10,7 @@ import kotlinx.coroutines.runBlocking
 import java.io.IOException
 import java.nio.ByteBuffer
 import java.nio.channels.FileChannel
-import java.nio.file.Files
 import java.nio.file.InvalidPathException
-import java.nio.file.LinkOption.NOFOLLOW_LINKS
 import java.nio.file.Paths
 import java.nio.file.StandardOpenOption.READ
 
@@ -30,7 +28,7 @@ internal actual fun <T> runBridge(block: suspend () -> T): T = runBlocking { blo
 
 internal actual fun openForReading(path: String): OpenFile? = try {
     val file = Paths.get(path)
-    if (Files.isRegularFile(file, NOFOLLOW_LINKS)) ChannelFile(FileChannel.open(file, READ)) else null
+    if (JvmLocalFiles.isPlainFile(file) && !JvmLocalFiles.isElsewhere(file)) ChannelFile(FileChannel.open(file, READ)) else null
 } catch (_: IOException) {
     null
 } catch (_: InvalidPathException) {

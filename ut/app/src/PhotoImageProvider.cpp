@@ -16,6 +16,14 @@
 #include <atomic>
 #include <memory>
 #include <vector>
+#ifdef Q_OS_WIN
+#ifndef NOMINMAX
+#define NOMINMAX
+#endif
+#include <windows.h>
+#include <wincodec.h>
+#include <wrl/client.h>
+#endif
 
 namespace fotoz {
 
@@ -47,7 +55,54 @@ QImage upright(const QImage &image, int orientation)
     }
 }
 
+#ifdef Q_OS_WIN
+// Pictures Qt can't read but Windows can: HEIC and AVIF, with the extensions Windows 11 comes with. The decoder turns
+// them upright itself.
+QImage readWithWindows(const QString &path, int bound, bool cover)
+{
+    using Microsoft::WRL::ComPtr;
+    const HRESULT com = CoInitializeEx(nullptr, COINIT_MULTITHREADED);
+    QImage out;
+    {
+        const std::wstring file = QDir::toNativeSeparators(path).toStdWString();
+        ComPtr<IWICImagingFactory> factory;
+        ComPtr<IWICBitmapDecoder> decoder;
+        ComPtr<IWICBitmapFrameDecode> frame;
+        ComPtr<IWICBitmapScaler> scaler;
+        ComPtr<IWICFormatConverter> pixels;
+        UINT w = 0, h = 0;
+        if (SUCCEEDED(CoCreateInstance(CLSID_WICImagingFactory, nullptr, CLSCTX_INPROC_SERVER, IID_PPV_ARGS(factory.GetAddressOf())))
+            && SUCCEEDED(factory->CreateDecoderFromFilename(file.c_str(), nullptr, GENERIC_READ, WICDecodeMetadataCacheOnDemand, decoder.GetAddressOf()))
+            && SUCCEEDED(decoder->GetFrame(0, frame.GetAddressOf())) && SUCCEEDED(frame->GetSize(&w, &h)) && w > 0 && h > 0) {
+            QSize size(static_cast<int>(w), static_cast<int>(h));
+            const QSize wanted = size.scaled(bound, bound, cover ? Qt::KeepAspectRatioByExpanding : Qt::KeepAspectRatio);
+            if (wanted.width() < size.width()) size = wanted.expandedTo(QSize(1, 1));
+            QImage image(size, QImage::Format_ARGB32_Premultiplied);
+            if (!image.isNull() && SUCCEEDED(factory->CreateBitmapScaler(scaler.GetAddressOf()))
+                && SUCCEEDED(scaler->Initialize(frame.Get(), size.width(), size.height(), WICBitmapInterpolationModeFant))
+                && SUCCEEDED(factory->CreateFormatConverter(pixels.GetAddressOf()))
+                && SUCCEEDED(pixels->Initialize(scaler.Get(), GUID_WICPixelFormat32bppPBGRA, WICBitmapDitherTypeNone, nullptr, 0, WICBitmapPaletteTypeCustom))
+                && SUCCEEDED(pixels->CopyPixels(nullptr, static_cast<UINT>(image.bytesPerLine()), static_cast<UINT>(image.sizeInBytes()), image.bits())))
+                out = image;
+        }
+    }
+    if (SUCCEEDED(com)) CoUninitialize();
+    return out;
+}
+#endif
+
 } // namespace
+
+bool isOnThisComputer(const QString &path)
+{
+#ifdef Q_OS_WIN
+    const DWORD attributes = GetFileAttributesW(reinterpret_cast<LPCWSTR>(QDir::toNativeSeparators(path).utf16()));
+    return attributes == INVALID_FILE_ATTRIBUTES || !(attributes & 0x00400000);   // FILE_ATTRIBUTE_RECALL_ON_DATA_ACCESS
+#else
+    Q_UNUSED(path)
+    return true;   // a Mac refuses such a read by itself: main.cpp asks it to
+#endif
+}
 
 QImage PhotoReader::read(const QString &path, int bound, bool cover) const
 {
@@ -58,6 +113,9 @@ QImage PhotoReader::read(const QString &path, int bound, bool cover) const
         const QImage image = decode(reader, bound, cover);
         if (!image.isNull()) return image;
     }
+#ifdef Q_OS_WIN
+    if (const QImage image = readWithWindows(path, bound, cover); !image.isNull()) return image;
+#endif
     // A RAW photo: nothing here reads the sensor data, but nearly every camera puts a finished JPEG inside.
     if (!m_api) return {};
     const QJsonObject where = m_api->rawPreview(path);
@@ -108,6 +166,7 @@ QImage PhotoReader::tile(const QString &path, const QString &revision, int side)
 {
     const QString file = tileFile(path, revision);
     QImage kept(file);
+    if (kept.isNull() && !isOnThisComputer(path)) return {};
     if (kept.isNull()) {
         kept = square(read(path, kTileSide, true), kTileSide);
 #if defined(Q_OS_LINUX)

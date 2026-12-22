@@ -42,13 +42,13 @@ FOLDERS = ["", "Goa", "Goa", "Walks", "", "Screenshots"]
 for i in range(count):
     folder = os.path.join(out, FOLDERS[i % len(FOLDERS)])
     os.makedirs(folder, exist_ok=True)
-    month, year = 12 - (i // 9) % 12, 2026 - (i // 9) // 12
+    month, year = 11 - (i // 9) % 11, 2026 - (i // 9) // 11
     exif = Image.Exif()
     exif.get_ifd(0x8769)[0x9003] = f"{year}:{month:02d}:{28 - i % 9 * 3:02d} {8 + i % 11:02d}:{i % 60:02d}:00"
     name = f"Screenshot {i}.jpg" if folder.endswith("Screenshots") else f"IMG_{2000 + i}.jpg"
     picture(i).save(os.path.join(folder, name), quality=88, exif=exif)
 try:
     subprocess.run(["ffmpeg", "-loglevel", "error", "-y", "-f", "lavfi", "-i", "mandelbrot=s=960x540:r=25", "-t", "4", "-pix_fmt", "yuv420p",
-                    "-metadata", "creation_time=2026-12-27T09:00:00Z", os.path.join(out, "clip.mp4")], check=True)
+                    "-metadata", "creation_time=2026-11-27T09:00:00Z", os.path.join(out, "clip.mp4")], check=True)
 except (OSError, subprocess.CalledProcessError) as error:
     print("no demo video:", error)

@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 #include "SystemActions.h"
+#include "PhotoImageProvider.h"
 #include <QClipboard>
 #include <QDir>
 #include <QFile>
@@ -22,6 +23,8 @@ namespace fotoz {
 #if defined(Q_OS_MACOS)
 bool macShare(const QStringList &paths);   // MacShare.mm
 #endif
+
+bool SystemActions::isHere(const QString &path) const { return isOnThisComputer(path); }
 
 QStringList SystemActions::existing(const QStringList &paths)
 {

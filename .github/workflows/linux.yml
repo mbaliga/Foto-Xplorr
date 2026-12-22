@@ -1,7 +1,5 @@
 # Linux desktop build lanes for Fotoz (docs/handoff/LINUX-PORT.md). Owner directive 2026-11-17: builds happen on
-# GitHub Actions. EVIDENCE CLASS: CI-LANE-WRITTEN -- no run of this file has been seen. The Qt build, the tests and the
-# deb/tarball packaging steps were run locally in the container this lane was written in (Qt 5.15.13 AND Qt 6.4.2,
-# offscreen); the Flatpak and arm64 lanes were not (no disk for the KDE SDK, no arm64 host).
+# GitHub Actions.
 #
 # Lanes
 #   desktop       ubuntu-24.04     : static gate, Kotlin/Native libfotozcore.so for amd64 AND arm64 (cross-link), the Qt shell on
@@ -23,6 +21,7 @@ on:
       - "ut/app/**"
       - "ut/bridge/**"
       - "ut/scripts/**"
+      - "desktop/scripts/demo-photos.py"
       - "core/**"
       - "gradle/libs.versions.toml"
       - "settings.gradle.kts"
@@ -33,6 +32,7 @@ on:
       - "ut/app/**"
       - "ut/bridge/**"
       - "ut/scripts/**"
+      - "desktop/scripts/demo-photos.py"
       - "core/**"
       - ".github/workflows/linux.yml"
   workflow_dispatch:
@@ -114,21 +114,33 @@ jobs:
             -DFOTOZ_CORE_LIB="$PWD/ut/app/prebuilt/amd64/libfotozcore.so" -DCMAKE_BUILD_TYPE=Release
           cmake --build build/qt6
           ctest --test-dir build/qt6 --output-on-failure
-      - name: Package (Qt 6 build is the one that ships) and smoke-test the installed layout
+      - name: Package (the Qt 6 build is the one that ships)
         run: |
           (cd build/qt6 && cpack -G "DEB;TGZ")
           mkdir -p dist && cp build/qt6/*.deb build/qt6/*.tar.gz dist/
           dpkg-deb -I dist/*.deb
           dpkg-deb -c dist/*.deb
-          rm -rf "$RUNNER_TEMP/stage" && DESTDIR="$RUNNER_TEMP/stage" cmake --install build/qt6 --prefix /usr
-          "$RUNNER_TEMP/stage/usr/bin/fotoz" --version
-          mkdir -p "$RUNNER_TEMP/pics" "$RUNNER_TEMP/home"
-          # Stays up for 8 s with a folder argument and the packaged layout (core found at ../lib/fotoz): exit 124 = still running.
-          set +e
-          HOME="$RUNNER_TEMP/home" XDG_DATA_HOME="$RUNNER_TEMP/home/.local/share" XDG_CONFIG_HOME="$RUNNER_TEMP/home/.config" \
-            timeout 8 "$RUNNER_TEMP/stage/usr/bin/fotoz" "$RUNNER_TEMP/pics"; rc=$?
-          [ "$rc" = 124 ] || { echo "fotoz exited early with $rc"; exit 1; }
-          test -s "$RUNNER_TEMP/home/.local/share/fotoz/fotoz/fotoz.db"
+      - name: Install the .deb, start Fotoz on some photos, and take it away again
+        run: |
+          set -euo pipefail
+          sudo apt-get install -y -qq ./dist/*.deb python3-pil ffmpeg
+          test "$(fotoz --version)" = "fotoz $(sed -n 's/^project(fotoz VERSION \([0-9.]*\).*/\1/p' ut/app/CMakeLists.txt)"
+          export HOME="$RUNNER_TEMP/home"; mkdir -p "$HOME"; unset XDG_DATA_HOME XDG_CONFIG_HOME XDG_CACHE_HOME
+          python3 desktop/scripts/demo-photos.py "$RUNNER_TEMP/Fotos für Zoë" 20
+          LANG=C.UTF-8 fotoz "$RUNNER_TEMP/Fotos für Zoë" & app=$!
+          n=0
+          for i in $(seq 30); do
+            sleep 2
+            n=$(find "$HOME/.cache/fotoz/fotoz/tiles" -name '*.jpg' 2>/dev/null | wc -l)
+            [ "$n" -ge 10 ] && break
+            kill -0 $app || { echo "Fotoz ended by itself"; exit 1; }
+          done
+          [ "$n" -ge 10 ] || { echo "only $n photos were read and drawn"; exit 1; }
+          echo "installed, started, $n photos read and drawn"
+          test -s "$HOME/.local/share/fotoz/fotoz/fotoz.db"
+          kill $app
+          sudo apt-get remove -y -qq fotoz
+          test "$(find "$RUNNER_TEMP/Fotos für Zoë" -name '*.jpg' | wc -l)" = 20
       - name: Linkage report for the core library
         run: |
           ldd ut/app/prebuilt/amd64/libfotozcore.so

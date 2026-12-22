@@ -11,7 +11,7 @@
 // ============================================================================================
 FOTOZ_BUNDLE_ID = com.asoc.fotoz
 FOTOZ_DISPLAY_NAME = Fotoz
-FOTOZ_MARKETING_VERSION = 0.1.0
+FOTOZ_MARKETING_VERSION = 0.5.0
 FOTOZ_BUILD_NUMBER = 1
 // Left empty on purpose: the Apple Developer Team ID is the owner's, supplied at sign time.
 FOTOZ_TEAM_ID =

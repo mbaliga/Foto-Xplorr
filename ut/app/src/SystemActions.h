@@ -17,6 +17,7 @@ public:
     bool canOpenWith() const { return m_desktop; }
     bool canShareSheet() const;
 
+    Q_INVOKABLE bool isHere(const QString &path) const;   // false: only a placeholder is, and the file is in the cloud
     Q_INVOKABLE bool openWith(const QString &path);
     Q_INVOKABLE bool showInFolder(const QString &path);
     // Puts the files on the clipboard, and the picture itself when there is just one, so it pastes into a chat too.

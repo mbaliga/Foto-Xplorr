@@ -94,16 +94,51 @@ object JvmLocalFiles : LocalFiles {
     private fun entry(path: Path, attributes: BasicFileAttributes) = DirEntry(
         name = path.fileName?.toString() ?: path.toString(),
         isDirectory = attributes.isDirectory,
-        // A Windows junction is neither a directory nor a link to Java, but it is a way out of the folder.
-        isSymlink = attributes.isSymbolicLink || attributes.isOther,
+        isSymlink = attributes.isSymbolicLink || (attributes.isOther && !isCloudItem(path, attributes)),
         sizeBytes = attributes.size(),
         mtimeMs = attributes.lastModifiedTime().toMillis(),
     )
 
+    /**
+     * What is neither a file, a folder nor a link to Java is a pipe or a socket on Linux and Mac. On Windows it is a
+     * reparse point: everything in a OneDrive folder is one, Pictures usually included, and so is a junction, which
+     * leads out of the folder. A junction's real place is somewhere else; a OneDrive folder's is where it is.
+     */
+    private fun isCloudItem(path: Path, attributes: BasicFileAttributes): Boolean {
+        if (!onWindows) return false
+        if (!attributes.isDirectory) return true
+        return try {
+            path.toRealPath() == path.toAbsolutePath().parent?.toRealPath()?.resolve(path.fileName)
+        } catch (_: IOException) {
+            false
+        }
+    }
+
+    /**
+     * True when reading the file would make Windows download it first: it is in OneDrive or its like and only a
+     * placeholder is here. Fotoz never causes a download.
+     */
+    fun isElsewhere(path: Path): Boolean = onWindows && try {
+        (Files.getAttribute(path, "dos:attributes", NOFOLLOW_LINKS) as Int) and RECALL_ON_DATA_ACCESS != 0
+    } catch (_: Exception) {
+        false
+    }
+
+    /** An ordinary file, OneDrive's included, that can be read without following a link. */
+    fun isPlainFile(path: Path): Boolean = try {
+        val attributes = Files.readAttributes(path, BasicFileAttributes::class.java, NOFOLLOW_LINKS)
+        attributes.isRegularFile || (attributes.isOther && !attributes.isDirectory && onWindows)
+    } catch (_: IOException) {
+        false
+    }
+
+    private val onWindows = File.separatorChar == '\\'
+    private const val RECALL_ON_DATA_ACCESS = 0x00400000
+
     /** A leading dot hides a folder on Linux and Mac; Windows needs the attribute. */
     private fun hideOnWindows(dir: Path) {
         try {
-            if (File.separatorChar == '\\') Files.setAttribute(dir, "dos:hidden", true)
+            if (onWindows) Files.setAttribute(dir, "dos:hidden", true)
         } catch (_: Exception) {
             // Cosmetic only.
         }

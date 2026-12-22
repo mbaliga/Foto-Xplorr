@@ -10,6 +10,10 @@
 
 namespace fotoz {
 
+// False when reading the file would make the system download it first (OneDrive and its like keep only a placeholder
+// here). Fotoz never causes a download by itself.
+bool isOnThisComputer(const QString &path);
+
 class PhotoReader {
 public:
     PhotoReader(const CoreApi *api, const QString &tileFolder) : m_api(api), m_tiles(tileFolder) {}

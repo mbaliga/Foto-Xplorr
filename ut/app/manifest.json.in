@@ -1,6 +1,6 @@
 {
     "name": "fotoz.mbaliga",
-    "description": "Local photo library. Offline: no network permission.",
+    "description": "A photo and video gallery that stays on this device. No network permission.",
     "architecture": "@CLICK_ARCH@",
     "title": "Fotoz",
     "hooks": {
@@ -10,6 +10,6 @@
         }
     },
     "version": "@PROJECT_VERSION@",
-    "maintainer": "OWNER-FILL <owner-fill@invalid.example>",
+    "maintainer": "A System of Cells <mbaliga@users.noreply.github.com>",
     "framework": "@CLICK_FRAMEWORK@"
 }

@@ -24,7 +24,7 @@ def render(name):
     t = open(os.path.join(app, name)).read()
     for k, v in subs.items():
         t = t.replace(f"@{k}@", v)
-    assert "@" not in t.replace("OWNER-FILL <owner-fill@invalid.example>", ""), f"unsubstituted var in {name}"
+    assert "@" not in t.replace("A System of Cells <mbaliga@users.noreply.github.com>", ""), f"unsubstituted var in {name}"
     return t
 manifest = json.loads(render("manifest.json.in"))
 apparmor = json.loads(render("fotoz.apparmor.in"))

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Fotoz for Ubuntu Touch / Linux: a Qt Quick shell over libfotozcore.so (Kotlin/Native).
+// Fotoz for Ubuntu Touch, Linux, Windows and Mac: a Qt Quick shell over libfotozcore.
 // No network code of any kind lives in this program (see ../README.md and tests/offline_gate.sh).
 #include "LibraryController.h"
 #include "PhotoImageProvider.h"
@@ -17,6 +17,9 @@
 #include <QStandardPaths>
 #include <QTextStream>
 #include <thread>
+#ifdef Q_OS_MACOS
+#include <sys/resource.h>
+#endif
 
 static QString findCore()
 {
@@ -53,6 +56,10 @@ int main(int argc, char *argv[])
     QCoreApplication::setApplicationName(QStringLiteral("fotoz.mbaliga"));  // = click package name: XDG dirs are per-package under confinement
 #endif
     QCoreApplication::setApplicationVersion(QStringLiteral(FOTOZ_VERSION));
+#ifdef Q_OS_MACOS
+    // A photo that is only in iCloud Drive stays there: reading it fails instead of downloading it.
+    setiopolicy_np(IOPOL_TYPE_VFS_MATERIALIZE_DATALESS_FILES, IOPOL_SCOPE_PROCESS, IOPOL_MATERIALIZE_DATALESS_FILES_OFF);
+#endif
     QGuiApplication app(argc, argv);
 #ifdef FOTOZ_DESKTOP
     QGuiApplication::setDesktopFileName(QStringLiteral("io.github.mbaliga.Fotoz"));   // matches the .desktop + AppStream id
@@ -71,7 +78,7 @@ int main(int argc, char *argv[])
 #endif
     for (const char *weight : {"regular", "medium"})
         QFontDatabase::addApplicationFont(QStringLiteral(":/fonts/hyle_grotesk_%1.ttf").arg(QLatin1String(weight)));
-    QGuiApplication::setFont(QFont(QStringLiteral("Hyle Grotesk")));
+    QGuiApplication::setFont(QFont(QStringLiteral("Hyle Grotesk Classic")));
     QGuiApplication::setWindowIcon(QIcon(QStringLiteral(":/assets/icon-256.png")));
 
     fotoz::LibraryController library;

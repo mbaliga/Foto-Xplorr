@@ -5,7 +5,7 @@ import Foundation
 public struct LibraryAsset: Equatable, Hashable, Identifiable, Sendable {
     public let id: String            // PHAsset.localIdentifier
     public var name: String          // original filename, e.g. IMG_0001.HEIC
-    public var folder: String        // album/collection title this asset is listed under ("" if none)
+    public var folder: String        // titles of the albums it is in, joined with ", " ("" if none); what `folder:` searches
     public var mimeType: String
     public var takenAt: Date
     public var width: Int
@@ -15,16 +15,20 @@ public struct LibraryAsset: Equatable, Hashable, Identifiable, Sendable {
     public var isFavourite: Bool
     public var isScreenshot: Bool
     public var isLivePhoto: Bool
+    public var duration: Double      // seconds, 0 for a photo
+    public var albumIds: [String]
 
     public init(
         id: String, name: String, folder: String = "", mimeType: String, takenAt: Date,
         width: Int = 0, height: Int = 0, sizeBytes: Int64 = 0,
-        isVideo: Bool = false, isFavourite: Bool = false, isScreenshot: Bool = false, isLivePhoto: Bool = false
+        isVideo: Bool = false, isFavourite: Bool = false, isScreenshot: Bool = false, isLivePhoto: Bool = false,
+        duration: Double = 0, albumIds: [String] = []
     ) {
         self.id = id; self.name = name; self.folder = folder; self.mimeType = mimeType
         self.takenAt = takenAt; self.width = width; self.height = height; self.sizeBytes = sizeBytes
         self.isVideo = isVideo; self.isFavourite = isFavourite
         self.isScreenshot = isScreenshot; self.isLivePhoto = isLivePhoto
+        self.duration = duration; self.albumIds = albumIds
     }
 
     /// The `categories` the Kotlin matcher understands (`category:favourite`, `category:video`...).

@@ -3,6 +3,7 @@ package com.fotoxplorr.ut.bridge
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.boolean
+import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.int
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
@@ -120,7 +121,7 @@ class DesktopLibraryTest {
         assertEquals(2, second["rows"]!!.jsonArray.size)
         val seen = (first["rows"]!!.jsonArray + second["rows"]!!.jsonArray).map { it.jsonObject.text("displayName") }
         assertEquals(4, seen.toSet().size)
-        second["nextCursor"]?.let { assertEquals(0, page("EVERYDAY", "match", size = 2, cursor = it.jsonPrimitive.content)["rows"]!!.jsonArray.size) }
+        second["nextCursor"]?.jsonPrimitive?.contentOrNull?.let { assertEquals(0, page("EVERYDAY", "match", size = 2, cursor = it)["rows"]!!.jsonArray.size) }
     }
 
     @Test

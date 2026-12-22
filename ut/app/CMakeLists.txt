@@ -37,6 +37,8 @@ if(APPLE)
     enable_language(OBJCXX)
     target_sources(fotozshell PRIVATE src/MacShare.mm)
     target_link_libraries(fotozshell PUBLIC "-framework AppKit")
+elseif(WIN32)
+    target_link_libraries(fotozshell PUBLIC windowscodecs ole32)
 elseif(FOTOZ_DESKTOP AND UNIX)
     # The desktop portal's "open with" and "show in folder". Part of Qt's base package; the phone build has no use for it.
     find_package(Qt${QT_VERSION_MAJOR} REQUIRED COMPONENTS DBus)
@@ -93,7 +95,7 @@ elseif(FOTOZ_DESKTOP)
     set(CPACK_PACKAGE_NAME "fotoz")
     set(CPACK_PACKAGE_VERSION "${PROJECT_VERSION}")
     set(CPACK_PACKAGE_DESCRIPTION_SUMMARY "Offline photo and video gallery for the folders on this computer")
-    set(CPACK_PACKAGE_CONTACT "A System of Cells <owner-fills-this@invalid>")   # OWNER FOLLOW-UP: real maintainer address
+    set(CPACK_PACKAGE_CONTACT "A System of Cells <mbaliga@users.noreply.github.com>")   # GitHub's own no-reply address; a real one is the owner's to give
     set(CPACK_PACKAGING_INSTALL_PREFIX "/usr")
     set(CPACK_DEBIAN_FILE_NAME DEB-DEFAULT)
     set(CPACK_DEBIAN_PACKAGE_SECTION "graphics")

@@ -1,5 +1,5 @@
 # iOS / iPadOS build lanes for Fotoz (docs/handoff/IOS-PORT.md). Owner directive 2026-11-17: macOS and iOS
-# builds happen on GitHub Actions. EVIDENCE CLASS: CI-LANE-WRITTEN -- no run of this file has been seen.
+# builds happen on GitHub Actions.
 #
 # Lanes
 #   swift-linux  ubuntu + swift container : FotozKit unit tests, offline + privacy-manifest gates   (cheap)
@@ -28,6 +28,7 @@ on:
     paths:
       - "ios/**"
       - "core/**"
+      - "ut/app/assets/fonts/**"
       - ".github/workflows/ios.yml"
   workflow_dispatch:
     inputs:
@@ -64,8 +65,16 @@ jobs:
         run: ./ios/scripts/verify-offline.sh
       - name: Privacy-manifest lint
         run: |
-          apt-get update -qq && apt-get install -y -qq python3 >/dev/null
+          apt-get update -qq && apt-get install -y -qq --no-install-recommends python3 python3-pil ffmpeg >/dev/null
           python3 -I ios/scripts/verify-privacy-manifest.py
+      - name: Made-up photos for the simulator's library
+        run: python3 desktop/scripts/demo-photos.py demo 40
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: fotoz-demo-photos
+          path: demo
+          retention-days: 3
+          if-no-files-found: error
 
   ios:
     name: Kotlin core for iOS, simulator build and tests (macOS)
@@ -116,17 +125,59 @@ jobs:
       - name: FotozKit tests on macOS too
         working-directory: ios/FotozKit
         run: swift test
-      - name: Build and test on the iOS simulator (unsigned)
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: fotoz-demo-photos
+          path: demo
+      - name: Build for the iOS simulator (unsigned)
         working-directory: ios
         run: |
           set -o pipefail
-          UDID=$(./scripts/pick-simulator.sh)
-          xcodebuild test \
+          UDID=$(./scripts/pick-simulator.sh); echo "UDID=$UDID" >> "$GITHUB_ENV"
+          xcrun simctl boot "$UDID"          # starts while the build runs
+          xcodebuild build-for-testing \
             -project Fotoz.xcodeproj -scheme Fotoz \
-            -destination "id=$UDID" \
+            -destination "id=$UDID" -derivedDataPath build/dd \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO \
+            2>&1 | tee xcodebuild-build.log
+      - name: Fill the simulator's photo library and let Fotoz see it
+        working-directory: ios
+        run: |
+          set -euo pipefail
+          xcrun simctl bootstatus "$UDID" -b
+          find ../demo -type f -print0 | xargs -0 -n 10 xcrun simctl addmedia "$UDID"
+          xcrun simctl install "$UDID" build/dd/Build/Products/Debug-iphonesimulator/Fotoz.app
+          xcrun simctl privacy "$UDID" grant photos "$(grep -E '^FOTOZ_BUNDLE_ID' Config/Identity.xcconfig | sed 's/.*= *//')"
+      - name: Test on the iOS simulator (the Kotlin framework, and a walk through the app)
+        working-directory: ios
+        run: |
+          set -o pipefail
+          xcodebuild test-without-building \
+            -project Fotoz.xcodeproj -scheme Fotoz \
+            -destination "id=$UDID" -derivedDataPath build/dd \
             -resultBundlePath build/Fotoz-tests.xcresult \
             CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO \
             2>&1 | tee xcodebuild-test.log
+      - name: Pictures of it (temporary)
+        if: always()
+        working-directory: ios
+        run: |
+          xcrun xcresulttool export attachments --path build/Fotoz-tests.xcresult --output-path build/shots || true
+          python3 - <<'PY'
+          import base64, json, os, subprocess
+          d = 'build/shots'
+          for t in json.load(open(d + '/manifest.json')):
+              for a in t.get('attachments', []):
+                  src = os.path.join(d, a['exportedFileName']); name = a.get('suggestedHumanReadableName', '?')
+                  if not src.endswith(('.png', '.jpg', '.jpeg', '.heic')): continue
+                  for q in (60, 40, 20):
+                      subprocess.run(['sips', '-Z', '1000', '-s', 'format', 'jpeg', '-s', 'formatOptions', str(q), src, '--out', '/tmp/s.jpg'], capture_output=True)
+                      if os.path.getsize('/tmp/s.jpg') < 60000: break
+                  text = base64.b64encode(open('/tmp/s.jpg', 'rb').read()).decode()
+                  print('SHOT-BEGIN', name)
+                  for i in range(0, len(text), 4000): print(text[i:i + 4000])
+                  print('SHOT-END')
+          PY
       - name: Unsigned archive for the device slice
         working-directory: ios
         run: |

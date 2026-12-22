@@ -10,7 +10,7 @@ fail=0
 note() { echo "verify-offline: $*" >&2; fail=1; }
 
 # 1. Swift sources: no networking frameworks / APIs, no web views, no URL literals.
-SWIFT_FILES=$(find Fotoz FotozKit/Sources FotozTests -name '*.swift')
+SWIFT_FILES=$(find Fotoz FotozKit/Sources FotozTests FotozUITests -name '*.swift')
 if grep -nE '^\s*(@_exported\s+)?import\s+(Network|WebKit|SafariServices|CFNetwork|MultipeerConnectivity|CloudKit|FirebaseCore|Sentry)\b' $SWIFT_FILES; then note "networking/analytics import found"; fi
 if grep -nE '\b(URLSession|URLRequest|NWConnection|NWListener|CFSocket|CFHTTP|NSURLConnection|WKWebView|SFSafariViewController)\b' $SWIFT_FILES; then note "networking API found"; fi
 # URL literals: only the Settings deep-link constant is allowed.
@@ -24,9 +24,11 @@ if grep -nEi 'ktor|okhttp|retrofit|firebase|sentry|analytics|crashlytics' core/b
 
 # 4. Every PhotoKit request must keep iCloud off.
 if grep -n 'isNetworkAccessAllowed *= *true' $SWIFT_FILES; then note "isNetworkAccessAllowed = true found"; fi
-for f in Fotoz/GridView.swift Fotoz/ViewerView.swift; do
-  grep -q 'isNetworkAccessAllowed = false' "$f" || note "$f makes PhotoKit requests without isNetworkAccessAllowed = false"
-done
+# Every options object a request is made with is followed by the line that keeps it on this device.
+made=$(cat $SWIFT_FILES | grep -cE '= PH(Image|Video|AssetResource)RequestOptions\(\)' || true)
+off=$(cat $SWIFT_FILES | grep -A3 -E '= PH(Image|Video|AssetResource)RequestOptions\(\)' | grep -c 'isNetworkAccessAllowed = false' || true)
+[ "$made" -gt 0 ] && [ "$made" = "$off" ] || note "$made PhotoKit request options made, $off of them with isNetworkAccessAllowed = false"
+if grep -nE '(requestImage|requestImageDataAndOrientation|requestPlayerItem|requestAVAsset|requestExportSession|requestLivePhoto|requestData|writeData)\(.*options: *nil' $SWIFT_FILES; then note "PhotoKit request with no options"; fi
 
 [ "$fail" = 0 ] && echo "verify-offline OK: no networking API, URL literal, ATS key or network dependency in the iOS sources"
 exit $fail

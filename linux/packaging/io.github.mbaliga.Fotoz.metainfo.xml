@@ -7,17 +7,16 @@
        proprietary-licensed; the owner decides whether to submit (linux/OWNER_VERIFY.md). -->
   <project_license>LicenseRef-proprietary=https://polyformproject.org/licenses/noncommercial/1.0.0</project_license>
   <name>Fotoz</name>
-  <summary>A photo library that stays on your computer</summary>
+  <summary>A photo and video gallery that stays on your computer</summary>
   <developer id="com.asystemofcells">
     <name>A System of Cells</name>
   </developer>
   <description>
-    <p>Fotoz shows the photo folders you choose as a grid, a timeline and a full-screen viewer, and keeps a small
-    searchable index of them on your machine.</p>
-    <p>It makes no network connections of any kind, sends no usage data or crash reports, and in this build only reads
-    your photos: it never changes, moves or deletes a file.</p>
-    <p>Folders are watched while the app is open, so new photos appear without a manual rescan. This is the Qt
-    desktop shell over the shared Fotoz core; it is not the Android app.</p>
+    <p>Fotoz shows the photos and videos in the folders you choose, by month, full screen, and by name, folder or date.</p>
+    <p>Keep favourites, put things away in Archived, or move them to a Trash that stays until you empty it and puts
+    everything back where it was. The Trash is a hidden folder beside your photos; a folder Fotoz may only read is never
+    changed.</p>
+    <p>It makes no network connections and sends nothing to anyone.</p>
   </description>
   <launchable type="desktop-id">io.github.mbaliga.Fotoz.desktop</launchable>
   <url type="homepage">https://github.com/mbaliga/Foto-Xplorr</url>
@@ -39,9 +38,9 @@
   </supports>
   <content_rating type="oars-1.1"/>
   <releases>
-    <release version="0.1.0" date="2026-11-17">
+    <release version="0.5.0" date="2026-12-22">
       <description>
-        <p>First Linux desktop build: folders, grid, viewer, folder watching.</p>
+        <p>First release for Linux.</p>
       </description>
     </release>
   </releases>
