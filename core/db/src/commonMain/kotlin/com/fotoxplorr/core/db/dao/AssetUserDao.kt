@@ -21,6 +21,9 @@ interface AssetUserDao {
     @Query("SELECT * FROM asset_user WHERE asset_id = :assetId")
     suspend fun get(assetId: AssetId): AssetUserEntity?
 
+    @Query("SELECT * FROM asset_user WHERE asset_id IN (:assetIds)")
+    suspend fun getByIds(assetIds: List<AssetId>): List<AssetUserEntity>
+
     @Query("SELECT * FROM asset_user")
     fun observeAll(): Flow<List<AssetUserEntity>>
 

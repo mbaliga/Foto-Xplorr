@@ -14,6 +14,7 @@ import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
@@ -288,4 +289,60 @@ class SyncEngineTest {
         syncGeneration = null,
         lastFullScanMs = null,
     )
+
+    // ---- plain folders with Fotoz's own trash, on real files ---------------------------------
+
+    @Test
+    fun `a trashed photo stays indexed, keeps what the person said about it, and comes back`() = runBlocking {
+        val root = java.nio.file.Files.createTempDirectory("fotoz-sync-test").toFile()
+        try {
+            val path = root.path.replace('\\', '/')
+            java.io.File(root, "a.jpg").writeText("a")
+            java.io.File(root, "b.jpg").writeText("b")
+            val trash = PhotoTrash(JvmLocalFiles)
+            fun source() = LocalDirSource(path, JvmLocalFiles, trash = trash)
+            val row = seedSource()
+            suspend fun rows() = db.assetDao().getAll().associateBy { it.displayName }
+
+            engine.sync(source(), row, partialAccess = false, nowMs = 1)
+            val before = rows().getValue("a.jpg")
+            assertFalse(before.trashed)
+
+            // The way the bridge does it: the file moves, then its row follows it.
+            val waiting = (trash.moveToTrash("$path/a.jpg", path, 99) as TrashOutcome.Trashed).path
+            db.assetDao().update(before.copy(locator = waiting, contentUri = fileUri(waiting), trashed = true, trashedAtMs = 99))
+            db.assetUserDao().setFavorite(before.assetId, true)
+            repeat(2) { engine.sync(source(), row, partialAccess = false, nowMs = 2) }
+            val during = rows().getValue("a.jpg")
+            assertEquals(before.assetId, during.assetId)
+            assertTrue(during.trashed)
+            assertEquals(99L, during.trashedAtMs)
+            assertEquals(Availability.ONLINE, during.availability)
+            assertEquals(before.folderKey, during.folderKey)
+            assertTrue(db.assetUserDao().get(before.assetId)!!.favorite)
+            assertEquals(2, rows().size)
+
+            // A catalogue rebuilt from nothing finds the trashed photo in the trash, not in the library.
+            db.assetDao().deletePermanently(rows().values.map { it.assetId })
+            engine.sync(source(), row, partialAccess = false, nowMs = 3)
+            assertEquals(mapOf("a.jpg" to true, "b.jpg" to false), rows().mapValues { it.value.trashed })
+            assertEquals(99L, rows().getValue("a.jpg").trashedAtMs)
+        } finally {
+            root.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun `a file that moved while the scan was running is not marked missing`() = runBlocking {
+        val row = seedSource()
+        val fake = FakeSource()
+        fake.put(testItem("1"))
+        engine.sync(fake, row, partialAccess = false, nowMs = 1)
+        // The pass no longer lists "1", but the source can still see it when asked.
+        val moved = object : Source by FakeSource() {
+            override suspend fun isStillThere(locator: String) = locator == "1"
+        }
+        engine.sync(moved, row.copy(syncVersion = null, syncGeneration = null), partialAccess = false, nowMs = 2)
+        assertEquals(Availability.ONLINE, db.assetDao().findByLocator(row.sourceId, "1")!!.availability)
+    }
 }

@@ -93,4 +93,49 @@ class LocalDirSourceTest {
         assertNull(LocalDirMime.forName("x.exe"))
         assertNull(LocalDirMime.forName(".jpg-less"))
     }
+
+    @Test
+    fun `the date and size come from the file's own headers when they can be read`() {
+        val fs = FakeFs(mapOf("/r" to listOf(file("a.jpg", mtime = 7), file("b.jpg", mtime = 7))))
+        val facts = FactsReader { path, _ -> if (path == "/r/a.jpg") LocalFacts(takenAtMs = 3, width = 40, height = 30, durationMs = 0, version = 9) else null }
+        val (a, b) = items(run(LocalDirSource("/r", fs, facts = facts)))
+        assertEquals(listOf<Any?>(3L, 7L, 40, 30, 9L), listOf(a.dateTakenMs, a.dateModifiedMs, a.width, a.height, a.generationModified))
+        assertEquals(listOf<Any?>(7L, 0, null), listOf(b.dateTakenMs, b.width, b.generationModified))
+    }
+
+    @Test
+    fun `files in Fotoz's trash are reported as trashed, under their old name and folder`() {
+        val root = java.nio.file.Files.createTempDirectory("fotoz-source-test").toFile()
+        try {
+            val path = root.path.replace('\\', '/')
+            java.io.File(root, "Trip").mkdir()
+            java.io.File(root, "Trip/a.jpg").writeText("a")
+            java.io.File(root, "b.jpg").writeText("b")
+            val trash = PhotoTrash(JvmLocalFiles)
+            val waiting = assertIs<TrashOutcome.Trashed>(trash.moveToTrash("$path/Trip/a.jpg", path, nowMs = 42)).path
+
+            val ev = run(LocalDirSource(path, JvmLocalFiles, trash = trash))
+            val found = items(ev).associateBy { it.displayName }
+            assertEquals(setOf("a.jpg", "b.jpg"), found.keys)
+            val a = found.getValue("a.jpg")
+            assertEquals(true, a.trashed)
+            assertEquals(42L, a.trashedAtMs)
+            assertEquals(waiting, a.locator)
+            assertEquals("${root.name}/Trip", a.relativePath)
+            assertEquals("Trip", a.bucketName)
+            assertEquals(false, found.getValue("b.jpg").trashed)
+            assertEquals(SourceEvent.Completed(null, true), ev.last())
+
+            // Without a trash to ask, the folder is one more dot-folder.
+            assertEquals(listOf("b.jpg"), items(run(LocalDirSource(path, JvmLocalFiles))).map { it.displayName })
+        } finally {
+            root.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun `windows paths make a file address Qt and browsers agree on`() {
+        assertEquals("file:///C:/Users/me/a%20b.jpg", fileUri("C:/Users/me/a b.jpg"))
+        assertEquals("file:///home/me/a%3Ab.jpg", fileUri("/home/me/a:b.jpg"))
+    }
 }

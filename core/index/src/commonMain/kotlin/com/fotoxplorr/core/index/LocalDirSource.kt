@@ -22,13 +22,17 @@ import kotlinx.coroutines.flow.flow
  *   mark-and-sweep), but the pass still completes; an unreadable *root* is a [SourceEvent.Failed].
  * - Always a full enumeration: [since] is ignored and the token is `null`. Delta passes (inotify,
  *   mtime watermark) are future work and would have to say `fullyEnumerated` honestly.
- * - Pixel size is not read here (width/height = 0) and no EXIF is parsed: `dateTakenMs` is the
- *   file's mtime until the metadata pass fills it. Both are stated, not hidden.
+ * - Size, length and date taken come from [facts]; without them the date is the file's own modified time.
+ * - The one dot-folder that is read is Fotoz's own trash ([PhotoTrash.FOLDER]), when [trash] is given: its files
+ *   are reported as trashed, under their original names and folders, so the catalogue keeps them (and can be
+ *   rebuilt from the disk alone) until they are deleted for good.
  */
 class LocalDirSource(
     private val rootPath: String,
     private val lister: DirectoryLister,
     private val maxDepth: Int = DEFAULT_MAX_DEPTH,
+    private val trash: PhotoTrash? = null,
+    private val facts: FactsReader = FactsReader { _, _ -> null },
 ) : Source {
     override val capabilities = SourceCapabilities(canOpen = true, canThumbnail = false)
 
@@ -53,6 +57,17 @@ class LocalDirSource(
                 continue
             }
             for (entry in entries.sortedBy { it.name }) {
+                if (entry.name == PhotoTrash.FOLDER && entry.isDirectory && !entry.isSymlink && trash != null) {
+                    val waiting = trash.contents(if (dir == "/") "/${entry.name}" else "$dir/${entry.name}")
+                    if (waiting == null) complete = false
+                    for (file in waiting.orEmpty()) {
+                        val mime = LocalDirMime.forName(file.originalName) ?: continue
+                        val folder = listOf(rootName, rel, file.originalFolder).filter { it.isNotEmpty() }.joinToString("/")
+                        emit(SourceEvent.ItemFound(item(file.path, file.originalName, mime, file.entry, folder, true, file.trashedAtMs)))
+                        scanned++
+                    }
+                    continue
+                }
                 if (entry.name.startsWith(".") || entry.isSymlink) continue
                 val childAbs = if (dir == "/") "/${entry.name}" else "$dir/${entry.name}"
                 if (entry.isDirectory) {
@@ -65,28 +80,7 @@ class LocalDirSource(
                 }
                 val mime = LocalDirMime.forName(entry.name) ?: continue
                 val relativePath = if (rel.isEmpty()) rootName else "$rootName/$rel"
-                emit(
-                    SourceEvent.ItemFound(
-                        SourceItem(
-                            locator = childAbs,
-                            displayName = entry.name,
-                            mime = mime,
-                            sizeBytes = entry.sizeBytes,
-                            width = 0,
-                            height = 0,
-                            durationMs = 0,
-                            dateTakenMs = entry.mtimeMs,
-                            dateModifiedMs = entry.mtimeMs,
-                            dateAddedMs = null,
-                            relativePath = relativePath,
-                            bucketId = null,
-                            bucketName = relativePath.substringAfterLast('/'),
-                            contentUri = "file://" + percentEncodePath(childAbs),
-                            trashed = false,
-                            generationModified = null,
-                        ),
-                    ),
-                )
+                emit(SourceEvent.ItemFound(item(childAbs, entry.name, mime, entry, relativePath, false, null)))
                 scanned++
                 if (scanned % PROGRESS_EVERY == 0) emit(SourceEvent.Progress(scanned))
             }
@@ -94,9 +88,45 @@ class LocalDirSource(
         emit(SourceEvent.Completed(token = null, fullyEnumerated = complete))
     }
 
-    override suspend fun open(locator: String): SourceHandle = SourceHandle("file://" + percentEncodePath(locator))
+    private suspend fun item(
+        path: String,
+        name: String,
+        mime: String,
+        entry: DirEntry,
+        folder: String,
+        trashed: Boolean,
+        trashedAtMs: Long?,
+    ): SourceItem {
+        val known = facts.read(path, entry)
+        return SourceItem(
+            locator = path,
+            displayName = name,
+            mime = mime,
+            sizeBytes = entry.sizeBytes,
+            width = known?.width ?: 0,
+            height = known?.height ?: 0,
+            durationMs = known?.durationMs ?: 0,
+            dateTakenMs = known?.takenAtMs ?: entry.mtimeMs,
+            dateModifiedMs = entry.mtimeMs,
+            dateAddedMs = null,
+            relativePath = folder,
+            bucketId = null,
+            bucketName = folder.substringAfterLast('/'),
+            contentUri = fileUri(path),
+            trashed = trashed,
+            generationModified = known?.version,
+            trashedAtMs = trashedAtMs,
+        )
+    }
+
+    override suspend fun open(locator: String): SourceHandle = SourceHandle(fileUri(locator))
 
     override suspend fun thumbnail(locator: String, size: Int): SourceHandle? = null
+
+    override suspend fun isStillThere(locator: String): Boolean {
+        val entry = (lister as? LocalFiles)?.stat(locator) ?: return false
+        return !entry.isDirectory && !entry.isSymlink
+    }
 
     companion object {
         const val DEFAULT_MAX_DEPTH = 32
@@ -112,6 +142,20 @@ data class DirEntry(
     val sizeBytes: Long = 0,
     val mtimeMs: Long = 0,
 )
+
+/** What a file's own headers say. [version] marks which reader produced it, so a better reader can read again. */
+data class LocalFacts(
+    val takenAtMs: Long?,
+    val width: Int,
+    val height: Int,
+    val durationMs: Long,
+    val version: Long,
+)
+
+/** Reads (or remembers) a file's [LocalFacts]; `null` leaves the size unknown and the date the file's modified time. */
+fun interface FactsReader {
+    suspend fun read(path: String, entry: DirEntry): LocalFacts?
+}
 
 /** The one platform seam of [LocalDirSource]: list a directory's entries, `null` when unreadable.
  *  Must report a symbolic link as [DirEntry.isSymlink] (lstat semantics), never follow it. */
@@ -139,6 +183,12 @@ object LocalDirMime {
         if (dot < 0 || dot == fileName.length - 1) return null
         return table[fileName.substring(dot + 1).lowercase()]
     }
+}
+
+/** `file:///home/me/a%20b.jpg`; a Windows path (`C:/Users/...`) gets the extra slash and keeps its drive colon. */
+fun fileUri(path: String): String {
+    val drive = path.length >= 2 && path[1] == ':' && path[0].isLetter()
+    return if (drive) "file:///" + path.substring(0, 2) + percentEncodePath(path.substring(2)) else "file://" + percentEncodePath(path)
 }
 
 /** RFC 3986 percent-encoding of a filesystem path for a `file://` URI; `/` and unreserved

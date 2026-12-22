@@ -59,6 +59,15 @@ internal class Tiff(
         }
     }
 
+    /** An ASCII entry's text up to its first NUL, trimmed; null when it is not ASCII, too long or empty. */
+    fun ascii(e: TiffEntry): String? {
+        if (e.type != 2 || e.count < 1 || e.count > MAX_ASCII) return null
+        val pos = dataPos(e) ?: return null
+        val b = r.bytes(pos, e.count.toInt()) ?: return null
+        val end = b.indexOf(0).let { if (it < 0) b.size else it }
+        return b.decodeToString(0, end).trim().ifEmpty { null }
+    }
+
     fun orientationOfIfd0(): Int? {
         val ifd = readIfd(ifd0) ?: return null
         val e = ifd.entries.firstOrNull { it.tag == TAG_ORIENTATION } ?: return null
@@ -67,6 +76,7 @@ internal class Tiff(
 
     companion object {
         const val MAX_ENTRIES = 4096
+        const val MAX_ASCII = 1024
         const val TAG_ORIENTATION = 0x0112
 
         /** Header magics accepted: TIFF 42, Olympus ORF (RO/RS), Panasonic RW2 (0x55). */

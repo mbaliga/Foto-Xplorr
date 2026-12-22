@@ -156,7 +156,7 @@ class BridgeApiTest {
         assertTrue(obj["setMetadata"]!!.jsonObject["strip"]!!.jsonPrimitive.boolean)
         assertFalse(obj["setMetadata"]!!.jsonObject["xmp"]!!.jsonPrimitive.boolean)
         assertTrue(obj["sync"]!!.jsonObject["available"]!!.jsonPrimitive.boolean)
-        assertFalse(obj["ops"]!!.jsonObject["available"]!!.jsonPrimitive.boolean)
+        assertTrue(obj["ops"]!!.jsonObject["available"]!!.jsonPrimitive.boolean)
     }
 
     // ---- library_open / library_close --------------------------------------------------------
@@ -486,7 +486,7 @@ class BridgeApiTest {
     // ---- ops_execute() -------------------------------------------------------------------------
 
     @Test
-    fun `ops_execute is a documented stub -- no operation engine exists yet`() = memScoped {
+    fun `an operation nobody has built is NOT_IMPLEMENTED -- not a fake success`() = memScoped {
         val handle = openHandle()
         val op = """{"op":"move"}""".cstr.ptr
         assertEquals(fotoz_status_not_implemented(), fotoz_ops_execute(handle, op))
@@ -500,6 +500,61 @@ class BridgeApiTest {
 
         val handle = openHandle()
         assertEquals(BridgeStatus.BAD_REQUEST, fotoz_ops_execute(handle, "not json".cstr.ptr))
+        fotoz_library_close(handle)
+    }
+
+    /** The rules themselves are pinned by `PhotoTrashTest` and `DesktopLibraryTest` on the JVM; this proves the POSIX file
+     *  operations and the C surface under them, on real files. */
+    @Test
+    fun `a photo goes to the trash and comes back through the C API and never over another file`() = memScoped {
+        val photos = "$dbDir/Pictures"
+        assertEquals(0, mkdir(photos, 493u))
+        assertTrue(writeWholeFile("$photos/a.jpg", "one".encodeToByteArray()))
+        val handle = openHandle()
+        fun call(request: String) = fotoz_ops_run(handle, request.cstr.ptr)!!.let { text ->
+            Json.parseToJsonElement(text.toKString()).jsonObject.also { fotoz_free_string(text) }
+        }
+        fun rows(album: String) = fotoz_query_page(handle, """{"album":"$album"}""".cstr.ptr, null)!!.let { text ->
+            Json.parseToJsonElement(text.toKString()).jsonObject["rows"]!!.jsonArray.map { it.jsonObject }.also { fotoz_free_string(text) }
+        }
+        val scan = """{"kind":"LINUX_DIR","path":"$photos"}""".cstr.ptr
+        assertEquals(BridgeStatus.OK, fotoz_sync_start(handle, scan, null, null))
+        val id = rows("EVERYDAY").single()["assetId"]!!.jsonPrimitive.long
+
+        assertEquals(1, call("""{"op":"trash","assetIds":[$id]}""")["done"]!!.jsonArray.size)
+        assertTrue(rows("EVERYDAY").isEmpty())
+        val waiting = rows("TRASH").single()["locator"]!!.jsonPrimitive.content
+        assertEquals("$photos/.fotoz-trash/files/a.jpg", waiting)
+        assertEquals("one", readWholeFile(waiting)!!.decodeToString())
+        assertNull(readWholeFile("$photos/a.jpg"))
+
+        assertTrue(writeWholeFile("$photos/a.jpg", "two".encodeToByteArray()))
+        assertEquals(BridgeStatus.OK, fotoz_ops_execute(handle, """{"op":"restore","assetIds":[$id]}""".cstr.ptr))
+        assertEquals("two", readWholeFile("$photos/a.jpg")!!.decodeToString())
+        assertEquals("one", readWholeFile("$photos/a (1).jpg")!!.decodeToString())
+
+        // A photo that is not in the trash can't be deleted, and a claimed name is never written over.
+        assertEquals(1, call("""{"op":"delete","assetIds":[$id]}""")["failed"]!!.jsonArray.size)
+        assertEquals("one", readWholeFile("$photos/a (1).jpg")!!.decodeToString())
+        assertEquals(com.fotoxplorr.core.index.CreateResult.NAME_TAKEN, PosixLocalFiles.createNew("$photos/a.jpg", ByteArray(0)))
+        assertEquals("two", readWholeFile("$photos/a.jpg")!!.decodeToString())
+
+        call("""{"op":"trash","assetIds":[$id]}""")
+        call("""{"op":"empty_trash"}""")
+        assertTrue(rows("TRASH").isEmpty())
+        assertNull(readWholeFile("$photos/.fotoz-trash/files/a (1).jpg"))
+        fotoz_library_close(handle)
+        remove("$photos/a.jpg")
+        for (dir in listOf("$photos/.fotoz-trash/files", "$photos/.fotoz-trash/info", "$photos/.fotoz-trash", photos)) assertEquals(0, rmdir(dir), dir)
+    }
+
+    @Test
+    fun `ops_run reports INVALID_HANDLE as null and a bad request as an error`() = memScoped {
+        assertNull(fotoz_ops_run(null, """{"op":"trash"}""".cstr.ptr))
+        val handle = openHandle()
+        val text = assertNotNull(fotoz_ops_run(handle, "not json".cstr.ptr))
+        assertNotNull(Json.parseToJsonElement(text.toKString()).jsonObject["error"])
+        fotoz_free_string(text)
         fotoz_library_close(handle)
     }
 

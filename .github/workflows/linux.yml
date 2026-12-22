@@ -32,6 +32,7 @@ on:
       - "linux/**"
       - "ut/app/**"
       - "ut/bridge/**"
+      - "ut/scripts/**"
       - "core/**"
       - ".github/workflows/linux.yml"
   workflow_dispatch:
@@ -94,7 +95,8 @@ jobs:
         run: |
           set -o pipefail
           export LANG=C.UTF-8 LC_ALL=C.UTF-8
-          ./gradlew --no-daemon -Pfotoz.native=true :core:index:jvmTest :ut:bridge:linuxX64Test :ut:bridge:compileKotlinLinuxArm64 2>&1 | tee gradle-linux.log
+          ./gradlew --no-daemon -Pfotoz.native=true :core:formats:jvmTest :core:db:desktopTest :core:index:jvmTest :ut:bridge:jvmTest \
+            :ut:bridge:linuxX64Test :ut:bridge:compileKotlinLinuxArm64 2>&1 | tee gradle-linux.log
       - name: libfotozcore.so (amd64, and arm64 cross-linked for the native-arm64 lane and the Flatpak)
         run: |
           ./ut/scripts/build-core.sh amd64

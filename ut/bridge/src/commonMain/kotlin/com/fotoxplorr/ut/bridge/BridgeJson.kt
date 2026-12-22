@@ -112,6 +112,9 @@ data class AssetRowDto(
     val bucketName: String?,
     val availability: String,
     val trashed: Boolean,
+    val trashedAtMs: Long?,
+    val favorite: Boolean,
+    val archived: Boolean,
     val revision: Long,
 )
 
@@ -158,4 +161,25 @@ data class SidecarNameResponseDto(val sidecarFileName: String)
 data class StripResponseDto(val format: String)
 
 @Serializable
-data class OpsRequestDto(val op: String? = null)
+data class OpsRequestDto(
+    val op: String? = null,
+    val assetIds: List<Long> = emptyList(),
+    /** `favorite` and `archive` only. */
+    val value: Boolean = true,
+    /** `forget_folder` only. */
+    val path: String? = null,
+)
+
+@Serializable
+data class OpsResponseDto(
+    val op: String,
+    val done: List<Long>,
+    val failed: List<OpsFailureDto>,
+)
+
+@Serializable
+data class OpsFailureDto(val assetId: Long, val reason: String)
+
+/** Where a picture Qt can show sits inside a file it can't (a RAW photo's own JPEG preview). */
+@Serializable
+data class PreviewDto(val offset: Long, val length: Long, val width: Int, val height: Int, val orientation: Int)

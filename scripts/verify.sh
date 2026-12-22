@@ -62,6 +62,8 @@ GRADLE_ARGS=(
   :app:reportRuntimeLicences
   # iOS port facade (pure JVM contract/behaviour tests; the Apple targets are built by ios.yml on macOS).
   :ios:core:jvmTest
+  # The folder library the Linux, Ubuntu Touch, Windows and Mac shells share: scanning, trash and restore on real files.
+  :core:formats:jvmTest :core:index:jvmTest :ut:bridge:jvmTest
   :app:compileOfflineDebugAndroidTestKotlin :app:compileConnectDebugAndroidTestKotlin
 )
 
