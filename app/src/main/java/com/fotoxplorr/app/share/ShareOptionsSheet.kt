@@ -64,8 +64,8 @@ private val MUTED_TEXT = Color.White.copy(alpha = 0.45f)
  * so the real [FrameRenderer] draws a real sample, off the main thread, on every change. What is
  * on screen is what gets sent.
  *
- * The watermark row shows a disabled, unchecked switch: off for everyone, not a per-share choice
- * (Phase 1 owner decision 3, 24 Sep 2026 -- see [ShareOptions.resolveWatermark]).
+ * There is no watermark row: no share carries a mark, for anyone (Phase 1 owner decision 3,
+ * 24 Sep 2026 -- see [ShareOptions.resolveWatermark]), so a switch for it could only be dead.
  * [ShareOptions.resolvedFor] is what both the preview above and the actual [onShare] call use, so
  * what is on screen matches what is drawn either way.
  */
@@ -192,7 +192,6 @@ fun ShareOptionsSheet(
                 checked = options.stripMetadata,
                 onCheckedChange = { options = options.copy(stripMetadata = it) },
             )
-            WatermarkRow()
 
             Row(
                 modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
@@ -244,27 +243,6 @@ private fun SheetSwitch(
             description = label,
         )
     }
-}
-
-/**
- * The watermark control -- shown, and permanently off, for everyone.
- *
- * Phase 1 owner decision 3 (24 Sep 2026): the mark is off by default for everyone, and nothing
- * gates on Pro status until a monetization model is chosen (see [ShareOptions.resolveWatermark]).
- * The switch stays here, disabled, rather than being removed outright, so this sheet keeps naming
- * the option that exists rather than silently dropping a row someone might look for; there is
- * deliberately no "Unlock Pro" call to action attached to it any more, since there is nothing left
- * for that account state to unlock here.
- */
-@Composable
-private fun WatermarkRow() {
-    SheetSwitch(
-        label = "No Fotoz mark",
-        caption = "Off for every share for now.",
-        checked = false,
-        onCheckedChange = null,
-        enabled = false,
-    )
 }
 
 @Composable

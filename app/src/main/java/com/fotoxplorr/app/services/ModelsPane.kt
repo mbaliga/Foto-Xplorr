@@ -95,7 +95,9 @@ fun ModelsPane(onBack: () -> Unit, modifier: Modifier = Modifier) {
                     onImport = { picker.launch(arrayOf("application/octet-stream", "*/*")) },
                 )
             }
-            item { CatalogueSection(store = catalogueStore, bridge = bindings.remoteAi) }
+            // The shared list holds models Fotoz cannot run yet. The Offline build could neither
+            // update it nor get anything from it, so there it would be a page of dead buttons.
+            if (canDownload) item { CatalogueSection(store = catalogueStore, bridge = bindings.remoteAi) }
             item {
                 StorageFooter(
                     line = ModelCatalogue.storageLine(entries),

@@ -95,12 +95,13 @@ class PaneRenderTest {
         )
     }
 
-    /** Appearance is the tab the pane opens on; all ten tabs must be reachable without scrolling. */
+    /** Appearance is the tab the pane opens on; all its tabs must be reachable without scrolling. */
     @Test
-    fun `settings pane shows all ten tabs at once`() {
+    fun `settings pane shows every tab at once, and no Pro tab while nothing is for sale`() {
         render("settings-3-appearance") { SettingsPane(SettingsTab.APPEARANCE) }
-        SettingsTab.entries.forEach { compose.onNodeWithText(it.label).assertIsDisplayed() }
-        assertEquals(10, SettingsTab.entries.size)
+        SettingsTab.shown.forEach { compose.onNodeWithText(it.label).assertIsDisplayed() }
+        assertEquals(SettingsTab.entries.toSet() - SettingsTab.PRO, SettingsTab.shown.toSet())
+        compose.onNodeWithText(SettingsTab.PRO.label).assertDoesNotExist()
     }
 
     @Test

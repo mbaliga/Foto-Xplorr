@@ -12,6 +12,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import com.fotoxplorr.app.BuildConfig
+import com.fotoxplorr.app.basemap.MapFileCopy
 import com.fotoxplorr.app.gallery.GalleryPreferencesState
 import com.fotoxplorr.app.gallery.SettingsTab
 import com.fotoxplorr.app.gallery.SettingsTabsRoom
@@ -21,6 +22,7 @@ import com.fotoxplorr.app.ui.FotoXplorrTheme
 import com.fotoxplorr.app.ui.PaneScaffold
 import org.junit.Assert.assertTrue
 import org.junit.Assume.assumeFalse
+import org.junit.Assume.assumeTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -62,15 +64,16 @@ class OfflineMapsEntryTest {
     }
 
     @Test
-    fun `the data tab has one Offline maps row with the build's own caption`() {
+    fun `the Connect build's data tab has the Offline maps row with its caption`() {
+        assumeTrue(BuildConfig.NETWORK_FEATURES)
         dataTab()
         compose.onNodeWithText(OfflineMapsCopy.ROW_LABEL).performScrollTo().assertIsDisplayed()
-        val caption = if (BuildConfig.NETWORK_FEATURES) OfflineMapsCopy.ROW_CAPTION else OfflineMapsCopy.STUB_ROW
-        compose.onNodeWithText(caption).performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText(OfflineMapsCopy.ROW_CAPTION).performScrollTo().assertIsDisplayed()
     }
 
     @Test
     fun `a tap on the row opens the pane and nothing else`() {
+        assumeTrue(BuildConfig.NETWORK_FEATURES)
         dataTab()
         compose.onNodeWithText(OfflineMapsCopy.ROW_LABEL).performScrollTo().performClick()
         compose.waitForIdle()
@@ -79,12 +82,11 @@ class OfflineMapsEntryTest {
     }
 
     @Test
-    fun `the Offline build's pane says it needs the Connect build`() {
+    fun `the Offline build offers a map file to import and no row it cannot honour`() {
         assumeFalse(BuildConfig.NETWORK_FEATURES)
         dataTab()
-        compose.onNodeWithText(OfflineMapsCopy.ROW_LABEL).performScrollTo().performClick()
-        compose.waitForIdle()
-        // Once as the row's caption, once as the pane's body.
-        assertTrue(compose.onAllNodesWithText(OfflineMapsCopy.STUB_ROW).fetchSemanticsNodes().size >= 2)
+        compose.onNodeWithText(MapFileCopy.IMPORT).performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText(OfflineMapsCopy.ROW_LABEL).assertDoesNotExist()
+        compose.onNodeWithText(OfflineMapsCopy.STUB_ROW).assertDoesNotExist()
     }
 }
