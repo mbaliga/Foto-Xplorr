@@ -1,5 +1,26 @@
 # Linux desktop port: status and decisions (2026-11-17)
 
+## Where it stands: 22 December 2026, version 0.5.0
+
+Everything `UT-PORT.md` now says about the grid, one photo, favourites, Archived, Trash and search is true here too: it is the same shell. On a
+desktop there is also:
+
+- words down the left of a wide window, the keyboard for everything, watching folders for changes, Open With and Show in Folder through the
+  desktop portal, and copying files to the clipboard;
+- **a Trash that moves files**, to `.fotoz-trash` in the library folder, and puts them back. It is not the desktop's own trash can: his rule is that
+  trashed photos stay listed in Fotoz until they are deleted for good, and a file in `~/.local/share/Trash` can be emptied from outside. In the Flatpak,
+  which may only read Pictures, photos are set aside instead, as on the phone.
+
+`linux.yml` installs the .deb with apt on Ubuntu 24.04, starts Fotoz without a screen on a folder of made-up photos, and fails unless at least ten were
+read and drawn and all of them are still there after it is removed.
+
+**Not in it**: HEIC and AVIF beyond what the distribution's Qt plugins read (the .deb recommends them), recognition of what is in a picture, editing, an
+AppImage, Flathub.
+
+---
+
+*What follows is the record of the first stage, November 2026. Where it disagrees with the above, the above is right.*
+
 **Owner request 2026-11-17:** builds for macOS, iOS, Windows and Ubuntu Touch on **GitHub Actions**; this repo's Linux target is the
 third in line after iOS and Ubuntu Touch. Rulings that still bind: native port only (no Waydroid, no Android-in-a-box), no telemetry,
 no signing material in the repo, actions pinned. Honest label: **a native Qt Quick desktop build of the same shell Ubuntu Touch uses, over

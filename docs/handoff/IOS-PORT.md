@@ -1,5 +1,25 @@
 # iOS / iPadOS port: status and decisions (2026-11-17)
 
+## Where it stands: 22 December 2026, version 0.5.0
+
+- **Kept between runs**: Trash and Archived, in one small file in the app's own storage (`FotozKit` `LibraryMarks`), written before the screen changes,
+  with the version before it beside it; a file that can't be read is moved aside, not written over. File names are cached so a big library
+  opens quickly.
+- **Trash** hides a photo in Fotoz and changes nothing in Photos. Deleting for good asks Photos, which asks the person and keeps the photo in its own
+  Recently Deleted. **Favourites** are Photos' own, both ways.
+- **The app**: by month, albums, videos, screenshots, search with what it understood in words, picking several, sharing copies of the originals (also how
+  iOS opens something in another app), zoom in UIKit, video with its own controls, details with camera and exposure, arrow keys on an iPad.
+- **Still never reaches iCloud.** `verify-offline.sh` now counts every PhotoKit request in the sources and fails unless each one has network
+  access off, instead of looking in two files.
+- `FotozUITests` walks through all of it in a simulator whose photo library CI fills with made-up pictures, and quits and reopens the app in the middle.
+
+**Not in it**: recognition of what is in a picture, `size:` (PhotoKit has no public way to ask), editing, photos in Files, the shared `fotoz.db`. No device
+has run it and nothing is signed.
+
+---
+
+*What follows is the record of the first stage, November 2026. Where it disagrees with the above, the above is right.*
+
 **Owner request 2026-11-17:** build for iOS (and macOS, Windows, Ubuntu Touch) on **GitHub Actions**. This overrides the
 plan's "proposed line" (iPhone: no-port) as a proposal; the plan's owner *rulings* (native only, no telemetry, `com.asoc.<appname>`
 ids, no signing material in the repo, pinned actions) still bind.

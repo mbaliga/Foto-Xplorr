@@ -56,16 +56,18 @@ Item {
         maximumFlickVelocity: 9000
         delegate: Item {
             id: line
-            readonly property var photos: tiles
+            // Both are undefined for a moment while a line that is going away is still drawn.
+            readonly property var photos: tiles || []
+            readonly property string month: heading || ""
             width: ListView.view ? ListView.view.width : 0
-            height: heading.length ? (index === 0 ? 48 : 72) : view.side + App.Theme.gap
+            height: month.length ? (index === 0 ? 48 : 72) : view.side + App.Theme.gap
             App.Words {
-                visible: heading.length > 0
+                visible: line.month.length > 0
                 anchors.left: parent.left
                 anchors.leftMargin: Library.desktop ? 2 : App.Theme.margin - 4
                 anchors.bottom: parent.bottom
                 anchors.bottomMargin: 14
-                text: heading
+                text: line.month
                 font.pixelSize: App.Theme.word
                 font.weight: Font.Medium
             }

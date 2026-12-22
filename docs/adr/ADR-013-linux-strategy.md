@@ -150,6 +150,14 @@ allowlist of exact rule ids, prints the whole review output, and fails on any ot
 unparsable output. Its `--self-test` runs in `scripts/verify.sh` and in the job. The allowlist must stay minimal (add nothing without a new owner
 decision), the AppArmor policy is unchanged, and the OpenStore review still has to clear these groups before any store submission.
 
+## Addendum (2026-12-22) -- one shell for four systems; two kinds of Trash; one more ordinary policy group
+
+- `ut/app` is now also the Windows and Mac app, over the same core on a bundled Java runtime (`docs/handoff/DESKTOP-PORT.md`).
+- Trash moves a file into Fotoz's own hidden folder beside the photos where it may, and otherwise only hides it. The 2026-11-18 allowance is
+  unchanged: the click still asks for the two `_read` groups and nothing in the review allowlist was added, so on the phone Trash only hides.
+- The click gained `audio`, `video` and `content_exchange_source`, which are not reserved. `ut/scripts/verify-offline.sh` had banned `audio` along with
+  the microphone; playing a video needs it, and it records nothing (that is `microphone`, still banned).
+
 ## Sources
 
 The research notes behind this ADR are in the conversation record. The key sources:

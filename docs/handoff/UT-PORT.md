@@ -1,5 +1,33 @@
 # Ubuntu Touch port: status and decisions (2026-11-17)
 
+## Where it stands: 22 December 2026, version 0.5.0
+
+The click is a whole gallery now, not a reader with a folder list. It is the same shell as Linux, Windows and Mac.
+
+- **The grid** goes by month, newest first, with a date scrubber, and opens at once; the rest of the library fills in behind it. Dates come from the
+  photos and videos themselves (`:core:formats` `probe/`: JPEG, PNG, WebP, GIF, BMP, TIFF and RAW, HEIC and AVIF, MP4 and MOV), then from
+  the file's name, and from the file's own date only when neither says.
+- **One photo**: swipe, pinch, double-tap, pull down to leave; videos play; RAW shows the JPEG the camera put inside.
+- **Favourites, Archived, Trash.** Archived shows only in Archived. Trash stays in the library until it is deleted for good.
+- **Search** is Android's own language and matcher (`:core:search`): names, folders, dates, kinds. Nothing recognises what is in a picture here.
+- **Sharing** through Lomiri's Content Hub.
+
+**The Trash has two ways of working.** Where Fotoz may change the folder, a photo moves to a hidden `.fotoz-trash` in the library folder and
+back again (`:core:index` `PhotoTrash`: renames only, never over another file, a record written before the move). Where it may not, the photo is set
+aside: hidden, its file untouched, nothing to delete. The click may only read Pictures and Videos (the owner's decision of 18 November), so on the
+phone it is always the second. `ut/OWNER_VERIFY.md` says what the first would take.
+
+**Policy groups** are now `audio`, `video`, `content_exchange_source` and the two `_read` groups. The first three are ordinary ones: sound and
+hardware decoding for videos, and handing a picture to another app. `verify-offline.sh` no longer bans `audio`; it still bans every group that could
+reach a network, the camera, the microphone, contacts or location.
+
+**Not in it**: recognition of what is in a picture, editing, duplicates, rename and move, reading a phone or camera over USB, a Lomiri thumbnailer. No
+phone has run it.
+
+---
+
+*What follows is the record of the first stage, November 2026. Where it disagrees with the above, the above is right.*
+
 **Owner request 2026-11-17:** build for Ubuntu Touch (and macOS, iOS, Windows) on **GitHub Actions**. This overrides the plan's
 "proposed line" as a proposal; the plan's owner *rulings* still bind (native port only, no telemetry, signing material never in the repo,
 actions pinned). Honest label: **a native Qt Quick shell over the shared Kotlin core, not a port of the Android Compose app.**

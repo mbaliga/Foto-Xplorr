@@ -93,6 +93,7 @@ private slots:
     }
 
     void syncFailureIsReportedAndSourceNotRemembered() {
+        QSettings().clear();                               // or the folder below would be inside one that is there already
         LibraryController lib;
         QVERIFY(lib.start(FAKECORE_PATH, m_tmp.filePath("g.db")));
         const QString bad = m_tmp.filePath("missing");
@@ -337,10 +338,20 @@ private slots:
         QTRY_COMPARE(lib.assets()->rowCount(), 5);
         QVERIFY(QMetaObject::invokeMethod(shell.win, "openViewer", Q_ARG(QVariant, 1)));
         QTRY_VERIFY(shell.shows("viewer"));
+        // Whatever is done is done to the photo on screen: the one opened, and the one turned to.
+        QObject *page = shell.item("viewerPage");
+        QCOMPARE(page->property("photo").toMap().value("name").toString(), QString("beta.png"));
         QVERIFY(shell.click("favouriteButton"));
         QTRY_VERIFY(lib.assets()->get(1).value("favorite").toBool());
+        QTest::keyClick(shell.win, Qt::Key_Right);
+        QTRY_COMPARE(shell.item("viewer")->property("currentIndex").toInt(), 2);
+        QCOMPARE(page->property("photo").toMap().value("name").toString(), QString("gamma.mp4"));
+        QTest::keyClick(shell.win, Qt::Key_Left);
+        QTRY_COMPARE(shell.item("viewer")->property("currentIndex").toInt(), 1);
         QVERIFY(shell.click("trashButton"));
         QTRY_COMPARE(lib.assets()->rowCount(), 4);
+        QCOMPARE(lib.assets()->indexOf(2), -1);            // beta.png and no other
+        QTRY_COMPARE(page->property("photo").toMap().value("name").toString(), lib.assets()->get(shell.item("viewer")->property("currentIndex").toInt()).value("name").toString());
         QVERIFY(shell.shows("viewer"));                    // on to the next photo
         QTRY_VERIFY(shell.shows("undoButton"));
         QVERIFY(shell.click("undoButton"));

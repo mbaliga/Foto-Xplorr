@@ -388,8 +388,9 @@ QSet<qint64> LibraryController::run(const QString &op, const QVariantList &ids, 
     if (r.contains(QStringLiteral("error"))) { setMessage(r.value(QStringLiteral("error")).toString()); return done; }
     const QJsonArray ok = r.value(QStringLiteral("done")).toArray(), failed = r.value(QStringLiteral("failed")).toArray();
     for (const QJsonValue &v : ok) done.insert(static_cast<qint64>(v.toDouble()));
-    if (failed.isEmpty()) setMessage({});
-    else setMessage(tr("%n photo(s) left as they were: %1", nullptr, failed.size()).arg(failed.first().toObject().value(QStringLiteral("reason")).toString()));
+    const QString why = failed.isEmpty() ? QString() : failed.first().toObject().value(QStringLiteral("reason")).toString();
+    if (failed.size() < 2) setMessage(why.isEmpty() ? QString() : tr("Left as it was: %1").arg(why));
+    else setMessage(tr("%1 were left as they were: %2").arg(QString::number(failed.size()), why));
     if (m_syncing) m_movedDuringSync = true;
     return done;
 }

@@ -11,14 +11,15 @@ Item {
     property bool chrome: true
     property bool details: false
     readonly property int row: pages.currentIndex
-    property var photo: Library.assets.get(row)
+    property int changes: 0
+    // Always the photo of the page in view, whatever order things are told in: Trash and the rest act on this one.
+    readonly property var photo: changes >= 0 ? Library.assets.get(pages.currentIndex) : ({})
     signal closed()
     signal deleteWanted(var ids)
     signal shareWanted(var paths)
     readonly property bool inTrash: photo.trashed === true
     readonly property string path: photo.path || ""
 
-    function refresh() { photo = Library.assets.get(row) }
     function ids() { return [photo.assetId] }
     function close() { closed() }
     function toTrash() { if (photo.assetId && !inTrash) Library.trash(ids()) }
@@ -45,8 +46,8 @@ Item {
     }
     Connections {
         target: Library.assets
-        function onDataChanged() { viewer.refresh() }
-        function onCountChanged() { if (Library.assets.count === 0) viewer.close(); else viewer.refresh() }
+        function onDataChanged() { ++viewer.changes }
+        function onCountChanged() { if (Library.assets.count === 0) viewer.close(); else ++viewer.changes }
     }
 
     Rectangle { anchors.fill: parent; color: "#000000" }
@@ -63,7 +64,6 @@ Item {
         cacheBuffer: Math.max(1, width)
         model: Library.assets
         interactive: !(currentItem && currentItem.zoomed)
-        onCurrentIndexChanged: viewer.refresh()
         onWidthChanged: positionViewAtIndex(currentIndex, ListView.Beginning)
         Component.onCompleted: { positionViewAtIndex(viewer.startIndex, ListView.Beginning); currentIndex = viewer.startIndex }
         delegate: Item {

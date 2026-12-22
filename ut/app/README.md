@@ -1,14 +1,16 @@
-# Fotoz for Ubuntu Touch / Linux (`ut/app`)
+# Fotoz for Ubuntu Touch, Linux, Windows and Mac (`ut/app`)
 
 A **native Qt Quick shell** over the Fotoz Kotlin core (`libfotozcore.so`, built from `:ut:bridge` by Kotlin/Native). It is *not*
 a port of the Android Compose app and shares only the core logic: the database schema, the sync engine, the catalogue queries and
-the search parser. Status and evidence per item: `docs/handoff/UT-PORT.md`. What only a device can show: `ut/OWNER_VERIFY.md`.
+the search parser. Status: `docs/handoff/UT-PORT.md`, `LINUX-PORT.md`, `DESKTOP-PORT.md`. What only a device can show: `ut/OWNER_VERIFY.md`.
 
 ```
-qml/            Main (stack), FolderPage, GridPage, ViewerPage, AboutPage, Theme (neutral tokens, not Hyle)
-src/CoreApi     QLibrary binding of the C ABI (loads libfotozcore.so at runtime; a missing core is an on-screen error)
-src/Models      FolderModel, AssetModel (paged fotoz_query_page)
-src/LibraryController   the object QML uses; scans on a worker thread
+qml/            Main and WordRail (the library), Timeline and Tile (the grid), Viewer, ZoomPhoto, VideoView, Welcome, SettingsSheet, Theme
+src/CoreApi     QLibrary binding of the C ABI (loads libfotozcore at runtime; a missing core is an on-screen error)
+src/Models      FolderModel, AssetModel (paged fotoz_query_page), TimelineModel (months and lines of tiles)
+src/LibraryController   the object QML uses; scans on a worker thread; trash, restore, archive, favourites, selection
+src/PhotoImageProvider  tiles and full pictures, decoded off the GUI thread, tiles kept on disk
+src/SystemActions       open with, show in folder, copy, share
 tests/          fakecore.cpp (same ABI, canned data), tst_shell (glue + QML), tst_realcore (real core, real files)
 manifest.json.in, fotoz.apparmor.in, fotoz.desktop.in, clickable.yaml, assets/icon.svg   click packaging
 ```
@@ -41,6 +43,6 @@ CI: `.github/workflows/ut.yml` (lane `click`). Needs Docker (Clickable's build i
 
 ## Design rules this directory keeps
 - **No network code.** No QtNetwork, no WebEngine, no URL literals, no networking AppArmor group: `ut/scripts/verify-offline.sh`.
-- **Honest UI.** A tile Qt cannot decode says `[no preview]`; a video says `[video]`; search says it matches file names only;
-  the About page lists what is not done.
-- **Read-only on the user's photos.** This build never writes, moves or deletes a user file.
+- **Honest UI.** A file nothing here can show says what kind of file it is.
+- **A photo is never lost.** Files change only when someone uses Trash, and then by one rename inside their own folder. Only "delete for good" on
+  something already in the Trash deletes a file. `PhotoTrashTest`, `BridgeApiTest` and `tst_realcore` hold it to that.

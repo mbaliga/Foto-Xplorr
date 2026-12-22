@@ -9,6 +9,7 @@ Item {
     property bool current: false       // the keyboard's place
     property bool selecting: Library.selectionCount > 0
     readonly property bool selected: Library.selectionRevision >= 0 && Library.isSelected(photo.id)
+    readonly property int dots: Math.min(320, Math.ceil(width * Screen.devicePixelRatio))
     signal opened()
     signal frameWanted()
 
@@ -24,8 +25,7 @@ Item {
         anchors.fill: parent
         anchors.margins: tile.selected ? Math.round(tile.width * 0.09) : 0
         source: tile.photo.tile || ""
-        sourceSize.width: Math.min(320, Math.ceil(tile.width * Screen.devicePixelRatio))
-        sourceSize.height: sourceSize.width
+        sourceSize: Qt.size(tile.dots, tile.dots)
         fillMode: Image.PreserveAspectCrop
         asynchronous: true
         cache: false

@@ -20,13 +20,13 @@ struct Shell {
 
     Shell(fotoz::LibraryController &library, const QString &tiles) : system(library.desktop())
     {
-#if QT_VERSION >= QT_VERSION_CHECK(6, 0, 0)
-        QQuickStyle::setStyle("Basic");
-#else
-        QQuickStyle::setStyle("Default");
-#endif
+        static const bool once = [] { QQuickStyle::setStyle(QT_VERSION_MAJOR >= 6 ? "Basic" : "Default"); return true; }();
+        Q_UNUSED(once)
         for (const char *weight : {"regular", "medium"}) QFontDatabase::addApplicationFont(QStringLiteral(":/fonts/hyle_grotesk_%1.ttf").arg(weight));
-        QObject::connect(&engine, &QQmlApplicationEngine::warnings, [this](const QList<QQmlError> &w) { for (const auto &e : w) warnings << e.toString(); });
+        QObject::connect(&engine, &QQmlApplicationEngine::warnings, [this](const QList<QQmlError> &w) { 
+            // The tests' own missing files: an Image says so by itself, and the tile says it to the person.
+            for (const auto &e : w) if (!e.description().contains("this file can't be shown here")) warnings << e.toString();
+        });
         auto *pictures = new fotoz::PhotoImageProvider(library.core(), tiles);
         engine.addImageProvider("photo", pictures);
         library.setTileKeeper([pictures](const QString &p, const QString &r, const QImage &f) { return pictures->reader().keepTile(p, r, f); });

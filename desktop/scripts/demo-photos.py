@@ -44,7 +44,7 @@ for i in range(count):
     os.makedirs(folder, exist_ok=True)
     month, year = 11 - (i // 9) % 11, 2026 - (i // 9) // 11
     exif = Image.Exif()
-    exif.get_ifd(0x8769)[0x9003] = f"{year}:{month:02d}:{28 - i % 9 * 3:02d} {8 + i % 11:02d}:{i % 60:02d}:00"
+    exif[0x8769] = {0x9003: f"{year}:{month:02d}:{28 - i % 9 * 3:02d} {8 + i % 11:02d}:{i % 60:02d}:00"}
     name = f"Screenshot {i}.jpg" if folder.endswith("Screenshots") else f"IMG_{2000 + i}.jpg"
     picture(i).save(os.path.join(folder, name), quality=88, exif=exif)
 try:
