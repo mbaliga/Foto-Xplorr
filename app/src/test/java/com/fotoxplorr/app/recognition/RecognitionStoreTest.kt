@@ -64,10 +64,26 @@ class RecognitionStoreTest {
     }
 
     @Test
-    fun `a trashed or video asset is never pending regardless of failure history`() = runBlocking {
+    fun `a trashed photo is recognised like any other and a video never is`() = runBlocking {
+        // Owner decision 1 (24 Sep 2026): the trash stays indexed until an item is deleted for good.
         val store = RecognitionStore(RuntimeEnvironment.getApplication())
         val trashed = asset(1, isTrashed = true)
-        assertFalse(trashed in store.pendingAssets(listOf(trashed)))
+        val video = asset(2).copy(mimeType = "video/mp4")
+        assertEquals(listOf(trashed), store.pendingAssets(listOf(trashed, video)))
+    }
+
+    @Test
+    fun `trashing a photo keeps its index row and deleting it for good drops it`() = runBlocking {
+        val store = RecognitionStore(RuntimeEnvironment.getApplication())
+        val kept = asset(1, isTrashed = true)
+        store.upsert(
+            listOf(1L, 2L).map { AssetRecognition(MediaId(it), asset(it).recognitionRevision(), faceCount = 0, petVerdict = PetVerdict.DOG) },
+        )
+        // Photo 1 is in the trash, so still in the catalogue; photo 2 is gone from the phone.
+        store.removeMissing(setOf(kept.id))
+        store.reload()
+        assertEquals(setOf(kept.id), store.observe().value.petMediaIds)
+        assertTrue(store.pendingAssets(listOf(kept)).isEmpty())
     }
 
     @Test

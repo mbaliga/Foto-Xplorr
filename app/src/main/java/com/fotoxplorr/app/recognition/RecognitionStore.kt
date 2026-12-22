@@ -106,6 +106,7 @@ class RecognitionStore(context: Context) {
      * excluding one whose last [MAX_FAILURE_ATTEMPTS] analysis attempts, at its CURRENT
      * revision, all failed (P0-12). A changed file (a new [MediaAsset.recognitionRevision]) is
      * still retried regardless of a past failure count, since it is effectively a new item.
+     * Trashed photos count like any other (owner decision 1, 24 Sep 2026).
      */
     suspend fun pendingAssets(assets: List<MediaAsset>): List<MediaAsset> = withContext(Dispatchers.IO) {
         val revisions = helper.revisions()
@@ -117,7 +118,7 @@ class RecognitionStore(context: Context) {
         // is stored as such (frame_aspect -1) and is not asked again.
         val boxless = helper.mediaIdsWithoutFaceBox()
         assets.filter { asset ->
-            if (asset.isVideo || asset.isTrashed) return@filter false
+            if (asset.isVideo) return@filter false
             val revision = asset.recognitionRevision()
             if (revisions[asset.id] == revision && asset.id !in boxless) return@filter false
             val failure = failures[asset.id]
@@ -152,7 +153,7 @@ class RecognitionStore(context: Context) {
         val sampled = helper.paletteMediaIds()
         val failures = helper.failures()
         assets.filter { asset ->
-            if (asset.isVideo || asset.isTrashed) return@filter false
+            if (asset.isVideo) return@filter false
             val revision = asset.recognitionRevision()
             if (revisions[asset.id] != revision || asset.id in sampled) return@filter false
             val failure = failures[asset.id]

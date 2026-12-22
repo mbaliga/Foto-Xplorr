@@ -63,10 +63,11 @@ class RecognitionIndexer(
 
     suspend fun index(assets: List<MediaAsset>): Result<Int> = withContext(Dispatchers.Default) {
         runCatching {
-            val images = assets.filterNot { it.isVideo || it.isTrashed }
-            // P0-12: every catalogue id, trashed included -- a trashed photo's faces/labels/OCR
-            // must survive a trash-then-restore, not be deleted and redone. `pending` below still
-            // excludes trashed items; only the "is this row's asset still real" check widens.
+            // Owner decision 1 (24 Sep 2026): the trash is indexed like everything else. A photo
+            // trashed before its turn came is still read, one trashed afterwards keeps its
+            // faces/labels/OCR (P0-12), and only a permanent delete, which takes the id out of the
+            // catalogue, drops the row. What the gallery shows is filtered in the UI.
+            val images = assets.filterNot { it.isVideo }
             store.removeMissing(assets.mapTo(linkedSetOf()) { it.id })
             val pending = store.pendingAssets(images)
             val recognised = if (pending.isEmpty()) {
