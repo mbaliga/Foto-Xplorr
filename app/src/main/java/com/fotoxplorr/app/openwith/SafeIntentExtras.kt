@@ -5,6 +5,7 @@ import android.net.Uri
 import android.os.Bundle
 import androidx.core.os.BundleCompat
 import com.fotoxplorr.app.FotoXplorrActivity
+import com.fotoxplorr.app.widget.WidgetLaunch
 
 /**
  * Makes reading this incoming intent's extras safe, and returns it.
@@ -15,9 +16,10 @@ import com.fotoxplorr.app.FotoXplorrActivity
  * `getLongExtra`, in `onCreate`, every time the activity is relaunched from Recents.
  *
  * So the extras are rebuilt from an ALLOWLIST: only the keys the three exported activities really
- * read ([FotoXplorrActivity.EXTRA_OPEN_MEDIA_ID], [Intent.EXTRA_ALLOW_MULTIPLE] and
- * [Intent.EXTRA_STREAM], as one [Uri] or a list of them) are read, each through a typed, guarded
- * getter, into a fresh small bundle that replaces the original. Every other key is dropped
+ * read ([FotoXplorrActivity.EXTRA_OPEN_MEDIA_ID], a home-screen widget tap's two id extras
+ * ([WidgetLaunch]), [Intent.EXTRA_ALLOW_MULTIPLE] and [Intent.EXTRA_STREAM], as one [Uri] or a list
+ * of them) are read, each through a typed, guarded getter, into a fresh small bundle that replaces
+ * the original. Every other key is dropped
  * unread, so a parcelable under an unknown key is never instantiated by this app, however hostile.
  * If reading an allowed key fails, the extras are dropped altogether: the request is read as
  * carrying none, which every caller already treats as "nothing asked".
@@ -40,6 +42,12 @@ private fun allowlisted(source: Bundle): Bundle? {
     val safe = Bundle()
     val openMediaId = source.getLong(FotoXplorrActivity.EXTRA_OPEN_MEDIA_ID, ABSENT_ID)
     if (openMediaId != ABSENT_ID) safe.putLong(FotoXplorrActivity.EXTRA_OPEN_MEDIA_ID, openMediaId)
+    // A widget tap: plain numbers, re-checked against the stores before anything opens (resolveWidgetOpen).
+    val widgetMediaId = source.getLong(WidgetLaunch.EXTRA_MEDIA_ID, WidgetLaunch.NO_MEDIA_ID)
+    if (widgetMediaId != WidgetLaunch.NO_MEDIA_ID) {
+        safe.putLong(WidgetLaunch.EXTRA_MEDIA_ID, widgetMediaId)
+        source.getLongArray(WidgetLaunch.EXTRA_RUN_IDS)?.let { safe.putLongArray(WidgetLaunch.EXTRA_RUN_IDS, it) }
+    }
     // Absent reads as false, so only a true needs carrying over.
     if (source.getBoolean(Intent.EXTRA_ALLOW_MULTIPLE, false)) safe.putBoolean(Intent.EXTRA_ALLOW_MULTIPLE, true)
     // One Uri (ACTION_SEND) or a list of them (ACTION_SEND_MULTIPLE); a value of the other shape
