@@ -10,5 +10,8 @@ struct FotozApp: App {
             RootView()
                 .environmentObject(store)
         }
+        .commands {
+            CommandGroup(replacing: .appSettings) { Button("Settings") { store.settingsOpen = true }.keyboardShortcut(",") }
+        }
     }
 }

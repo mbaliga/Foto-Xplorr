@@ -45,7 +45,6 @@ private struct LibraryScreen: View {
     @EnvironmentObject private var store: LibraryStore
     @State private var viewing: String?
     @State private var roomOpen = false
-    @State private var showSettings = false
     @State private var searching = false
     @FocusState private var typing: Bool
 
@@ -53,7 +52,7 @@ private struct LibraryScreen: View {
         GeometryReader { geo in
             let wide = geo.size.width >= 760
             HStack(spacing: 0) {
-                if wide { Rail(settings: { showSettings = true }, chosen: {}).frame(width: 216) }
+                if wide { Rail(settings: { store.settingsOpen = true }, chosen: {}).frame(width: 216) }
                 VStack(spacing: 0) {
                     bar(wide: wide)
                     if store.model.place == .trash, !store.model.visible.isEmpty {
@@ -68,7 +67,7 @@ private struct LibraryScreen: View {
             .overlay(alignment: .leading) { if !wide { room(width: min(geo.size.width * 0.8, 300)) } }
         }
         .overlay(alignment: .bottom) { NoticeLine().padding(.bottom, 20) }
-        .sheet(isPresented: $showSettings) { SettingsView() }
+        .sheet(isPresented: $store.settingsOpen) { SettingsView() }
         .fullScreenCover(item: Binding(get: { viewing.map(Seed.init) }, set: { viewing = $0?.id })) { seed in
             Viewer(start: seed.id).environmentObject(store)
         }
@@ -92,11 +91,12 @@ private struct LibraryScreen: View {
                         .words(17)
                         .textInputAutocapitalization(.never).autocorrectionDisabled()
                         .submitLabel(.search)
+                        .onKeyPress(.escape) { endSearch(); return .handled }
                         .focused($typing)
                         .onAppear { typing = store.query.isEmpty }     // the field can't take the keyboard before it is there
                         .padding(.leading, wide ? 0 : 6)
                         .accessibilityIdentifier("searchField")
-                    GlyphButton("xmark", "Clear search") { store.query = ""; searching = false; typing = false }
+                    GlyphButton("xmark", "Clear search", action: endSearch)
                         .keyboardShortcut(.cancelAction)
                 } else {
                     Text(title).words(24, medium: true).lineLimit(1).padding(.leading, wide ? 0 : 4)
@@ -109,7 +109,10 @@ private struct LibraryScreen: View {
         }
         .padding(.leading, wide ? 4 : 8).padding(.trailing, 8)
         .frame(height: 60)
+        .clearOfWindowButtons(.leading)
     }
+
+    private func endSearch() { store.query = ""; searching = false; typing = false }
 
     @ViewBuilder private var picked: some View {
         let ids = store.model.visible.map(\.id).filter(store.selection.contains)
@@ -193,7 +196,7 @@ private struct LibraryScreen: View {
         if roomOpen {
             Color.black.opacity(0.55).ignoresSafeArea().onTapGesture(perform: close).transition(.opacity)
                 .accessibilityLabel("Close").accessibilityAddTraits(.isButton)
-            Rail(settings: { close(); showSettings = true }, chosen: close)
+            Rail(settings: { close(); store.settingsOpen = true }, chosen: close)
                 .frame(width: width)
                 .background(Look.ground.ignoresSafeArea())
                 .gesture(DragGesture(minimumDistance: 20).onEnded { if $0.translation.width < -40 { close() } })
@@ -228,8 +231,9 @@ private struct Rail: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
             .scrollIndicators(.hidden)
-            GlyphButton("gearshape", "Settings", action: settings).keyboardShortcut(",").padding(.leading, 10).padding(.bottom, 8)
+            GlyphButton("gearshape", "Settings", action: settings).padding(.leading, 10).padding(.bottom, 8)
         }
+        .clearOfWindowButtons(.top)
     }
 
     private func word(_ place: Place, _ words: String, aside: Int? = nil) -> some View {

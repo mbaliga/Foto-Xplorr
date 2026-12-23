@@ -197,8 +197,9 @@ jobs:
             -resultBundlePath build/Fotoz-pad.xcresult \
             CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO \
             2>&1 | tee xcodebuild-pad.log
-      - name: What the walks saw, when one failed
-        if: ${{ always() && steps.build.outcome == 'success' }}
+      - name: What the walks saw
+        # When one failed, or with "[pictures]" in the pull request's text: they go into the log, as base64.
+        if: ${{ !cancelled() && steps.build.outcome == 'success' && (failure() || contains(github.event.pull_request.body, '[pictures]')) }}
         working-directory: ios
         run: |
           for t in tests pad; do xcrun xcresulttool export attachments --path "build/Fotoz-$t.xcresult" --output-path "build/shots-$t" || true; done

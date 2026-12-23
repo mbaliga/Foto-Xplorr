@@ -64,6 +64,7 @@ struct Viewer: View {
             }
         }
         .padding(.horizontal, 6)
+        .clearOfWindowButtons(.leading)
         .background(LinearGradient(colors: [.black.opacity(0.55), .clear], startPoint: .top, endPoint: .bottom).ignoresSafeArea())
     }
 

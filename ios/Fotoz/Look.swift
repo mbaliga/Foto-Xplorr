@@ -22,6 +22,13 @@ extension View {
     }
 }
 
+extension View {
+    /// Moves aside for the buttons iPadOS puts in the corner of a window that doesn't fill the screen.
+    @ViewBuilder func clearOfWindowButtons(_ edge: Edge.Set) -> some View {
+        if #available(iOS 26, *), UIDevice.current.userInterfaceIdiom == .pad { containerCornerOffset(edge, sizeToFit: true) } else { self }
+    }
+}
+
 /// A bare glyph with a full-size touch target and a spoken name.
 struct GlyphButton: View {
     let glyph: String, label: String

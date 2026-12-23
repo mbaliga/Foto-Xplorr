@@ -26,7 +26,11 @@ struct Pager: UIViewControllerRepresentable {
         return pages
     }
 
-    func updateUIViewController(_ pages: Pages, context: Context) { context.coordinator.update(self) }
+    func updateUIViewController(_ pages: Pages, context: Context) {
+        context.coordinator.update(self)
+        // The keys work again once whatever was over the photo has gone.
+        DispatchQueue.main.async { if pages.view.window != nil, pages.presentedViewController == nil { pages.becomeFirstResponder() } }
+    }
 
     static func dismantleUIViewController(_ pages: Pages, coordinator: Coordinator) { coordinator.parent.video.show(nil) }
 

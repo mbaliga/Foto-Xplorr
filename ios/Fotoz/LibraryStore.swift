@@ -20,6 +20,7 @@ final class LibraryStore: NSObject, ObservableObject, PHPhotoLibraryChangeObserv
     @Published private(set) var coreError: String?
     @Published var selection: Set<String> = []
     @Published var notice: Notice?
+    @Published var settingsOpen = false     // here, so that ⌘, can open them from anywhere
     @Published var query: String = "" { didSet { if query != oldValue { scheduleSearch() } } }
 
     /// PHAsset objects by identifier, so cells and the viewer never re-fetch by id.

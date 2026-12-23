@@ -4,6 +4,7 @@ import XCTest
 /// on an iPad simulator with the same pictures in it; on an iPhone it has nothing to say.
 final class PadTests: XCTestCase {
     private var app: XCUIApplication!
+    private struct NothingThere: Error {}
 
     override func setUpWithError() throws {
         try XCTSkipUnless(UIDevice.current.userInterfaceIdiom == .pad, "for an iPad")
@@ -11,7 +12,14 @@ final class PadTests: XCTestCase {
         XCUIDevice.shared.orientation = .portrait
         app = XCUIApplication()
         app.launch()
-        XCTAssertTrue(tiles.firstMatch.waitForExistence(timeout: 120), "the library never appeared")
+        let ask = app.buttons["Choose what Fotoz can see"]
+        if ask.waitForExistence(timeout: 8) {     // access wasn't granted beforehand: say yes to iPadOS's own question
+            ask.tap()
+            let yes = XCUIApplication(bundleIdentifier: "com.apple.springboard").buttons["Allow Full Access"]
+            if yes.waitForExistence(timeout: 20) { yes.tap() }
+        }
+        guard tiles.firstMatch.waitForExistence(timeout: 120) else { shot("pad-00-nothing"); throw NothingThere() }
+        print("fotoz pad: window", app.windows.firstMatch.frame, "pointer", XCUIDevice.shared.supportsPointerInteraction)
     }
 
     private var tiles: XCUIElementQuery { app.buttons.matching(identifier: "photo") }
@@ -41,7 +49,7 @@ final class PadTests: XCTestCase {
     }
 
     func testAWideScreen() {
-        print("fotoz pad: window", app.windows.firstMatch.frame, "pointer", XCUIDevice.shared.supportsPointerInteraction)
+        fill()
         checkWide("upright")
         shot("pad-01-upright")
         turn(.landscapeLeft)
@@ -62,7 +70,7 @@ final class PadTests: XCTestCase {
         Thread.sleep(forTimeInterval: 1)
         XCTAssertFalse(shape.exists)
         button("Share").tap()
-        let sheet = app.otherElements["ActivityListView"].firstMatch
+        let sheet = app.descendants(matching: .any).matching(NSPredicate(format: "identifier == 'ActivityListView' OR label == 'Copy' OR label BEGINSWITH 'Save'")).firstMatch
         XCTAssertTrue(sheet.waitForExistence(timeout: 20))
         XCTAssertGreaterThan(sheet.frame.midX, width / 2, "the share sheet is by its button")
         shot("pad-06-share")
@@ -95,6 +103,7 @@ final class PadTests: XCTestCase {
         // And in the grid.
         app.typeKey("f", modifierFlags: .command)
         XCTAssertTrue(app.textFields["searchField"].waitForExistence(timeout: 5), "⌘F searches")
+        Thread.sleep(forTimeInterval: 0.6)
         app.typeText("not type:video")
         shot("pad-09-search")
         app.typeKey(.escape, modifierFlags: [])
@@ -115,21 +124,8 @@ final class PadTests: XCTestCase {
         XCTAssertFalse(app.staticTexts["Fotoz"].exists)
     }
 
-    func testANarrowWindow() {
-        if !pull(to: CGSize(width: 390, height: 900)) {
-            // iPadOS opens apps full screen or in windows, as Settings says.
-            let settings = XCUIApplication(bundleIdentifier: "com.apple.Preferences")
-            settings.launch()
-            let row = settings.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH 'Multitasking'")).firstMatch
-            if row.waitForExistence(timeout: 20) { row.tap() }
-            shot("pad-20-multitasking")
-            let windows = settings.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH 'Windowed Apps'")).firstMatch
-            if windows.waitForExistence(timeout: 10) { windows.tap() }
-            shot("pad-21-multitasking-windows")
-            app.activate()
-            Thread.sleep(forTimeInterval: 2)
-            _ = pull(to: CGSize(width: 390, height: 900))
-        }
+    func testThenANarrowWindow() {
+        pull(to: CGSize(width: 390, height: 900))
         shot("pad-22-narrow")
         XCTAssertLessThan(width, 600)
         XCTAssertTrue(button("Where to go").exists, "in a narrow window the places are behind the photos")
@@ -144,13 +140,35 @@ final class PadTests: XCTestCase {
     }
 
     /// Takes the window by its lower right corner, as a finger does.
-    private func pull(to size: CGSize) -> Bool {
+    private func pull(to size: CGSize) {
         let w = app.windows.firstMatch
         let start = w.coordinate(withNormalizedOffset: .zero)
         let corner = w.coordinate(withNormalizedOffset: CGVector(dx: 1, dy: 1)).withOffset(CGVector(dx: -8, dy: -8))
         corner.press(forDuration: 0.2, thenDragTo: start.withOffset(CGVector(dx: size.width, dy: size.height)), withVelocity: .slow, thenHoldForDuration: 0.3)
         Thread.sleep(forTimeInterval: 2)
         print("fotoz pad: window now", app.windows.firstMatch.frame, "app", app.frame)
-        return width < 600
+    }
+
+    /// iPadOS may open an app in a window. Makes it fill the screen, one way or another.
+    private func fill() {
+        let screen = XCUIApplication(bundleIdentifier: "com.apple.springboard").frame.width
+        for way in ["double tap", "keys", "Settings"] where app.windows.firstMatch.frame.width < screen - 1 {
+            switch way {
+            case "double tap": app.windows.firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0)).withOffset(CGVector(dx: 0, dy: 14)).doubleTap()
+            case "keys": app.typeKey("f", modifierFlags: .function)
+            default:
+                let settings = XCUIApplication(bundleIdentifier: "com.apple.Preferences")
+                settings.launch()
+                let row = settings.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH 'Multitasking'")).firstMatch
+                if row.waitForExistence(timeout: 20) { row.tap() }
+                let whole = settings.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH 'Full Screen Apps'")).firstMatch
+                if whole.waitForExistence(timeout: 10) { whole.tap() }
+                shot("pad-00-multitasking")
+                app.activate()
+            }
+            Thread.sleep(forTimeInterval: 2)
+            print("fotoz pad: after", way, app.windows.firstMatch.frame, "of", screen)
+        }
+        XCTAssertGreaterThanOrEqual(app.windows.firstMatch.frame.width, screen - 1, "the window fills the screen")
     }
 }
