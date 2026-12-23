@@ -7,20 +7,24 @@ import FotozKit
 /// clear everything away but the picture.
 struct Viewer: View {
     @EnvironmentObject private var store: LibraryStore
-    @Environment(\.dismiss) private var dismiss
     @State private var video = VideoControl()     // held, not watched: only its bar redraws as it plays
     @State private var current: String
     @State private var bare = false
     @State private var showDetails = false
 
-    init(start: String) { _current = State(initialValue: start) }
+    private let leave: () -> Void
+
+    init(start: String, leave: @escaping () -> Void) {
+        _current = State(initialValue: start)
+        self.leave = leave
+    }
 
     var body: some View {
         ZStack {
             Color.black.ignoresSafeArea()
             Pager(ids: store.model.visible.map(\.id), current: $current, store: store, video: video,
                   tapped: { withAnimation(.easeOut(duration: 0.15)) { bare.toggle() } },
-                  left: { dismiss() },
+                  left: leave,
                   binned: { if let asset { bin(asset) } })
                 .ignoresSafeArea()
             if let asset, !bare {
@@ -39,7 +43,7 @@ struct Viewer: View {
         // When this one leaves the place it was in, stand on the one that took its position.
         .onChange(of: store.model.visible.map(\.id)) { before, now in
             guard !now.contains(current) else { return }
-            if now.isEmpty { dismiss() } else { current = now[min(before.firstIndex(of: current) ?? 0, now.count - 1)] }
+            if now.isEmpty { leave() } else { current = now[min(before.firstIndex(of: current) ?? 0, now.count - 1)] }
         }
     }
 
@@ -47,7 +51,7 @@ struct Viewer: View {
 
     private func top(_ asset: LibraryAsset) -> some View {
         HStack(spacing: 0) {
-            GlyphButton("chevron.left", "Back") { dismiss() }
+            GlyphButton("chevron.left", "Back", action: leave)
             Spacer(minLength: 0)
             if store.model.place == .trash {
                 GlyphButton("arrow.uturn.backward", "Put back") { store.restore([asset.id]) }

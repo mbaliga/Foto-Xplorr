@@ -65,6 +65,7 @@ final class WalkTests: XCTestCase {
         press("Move to Trash")
         press("Undo")
         press("Back")
+        shot("3-back")
         XCTAssertTrue(tiles.firstMatch.waitForExistence(timeout: 5))
         XCTAssertTrue(labels().contains(first), "Undo didn't bring it back")
 

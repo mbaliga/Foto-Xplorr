@@ -43,7 +43,7 @@ private struct Doorway: View {
 /// The photos, with where to go beside them on a wide screen and behind them on a narrow one.
 private struct LibraryScreen: View {
     @EnvironmentObject private var store: LibraryStore
-    @State private var viewing: String?
+    @State private var viewing: Seed?
     @State private var roomOpen = false
     @State private var searching = false
     @FocusState private var typing: Bool
@@ -68,8 +68,8 @@ private struct LibraryScreen: View {
         }
         .overlay(alignment: .bottom) { NoticeLine().padding(.bottom, 20) }
         .sheet(isPresented: $store.settingsOpen) { SettingsView() }
-        .fullScreenCover(item: Binding(get: { viewing.map(Seed.init) }, set: { viewing = $0?.id })) { seed in
-            Viewer(start: seed.id).environmentObject(store)
+        .fullScreenCover(item: $viewing) { seed in
+            Viewer(start: seed.id, leave: { viewing = nil }).environmentObject(store)
         }
         .background {
             Button("Pick all") { store.selection = Set(store.model.visible.map(\.id)) }
@@ -174,7 +174,7 @@ private struct LibraryScreen: View {
         if store.model.visible.isEmpty {
             VStack { Spacer(); if !store.loading { Text(nothing).words(17, Look.dim) } else { ProgressView() }; Spacer() }.frame(maxWidth: .infinity)
         } else {
-            Timeline(tile: roomy ? 150 : 92, open: { viewing = $0 })
+            Timeline(tile: roomy ? 150 : 92, open: { viewing = Seed(id: $0) })
         }
     }
     private var nothing: String {

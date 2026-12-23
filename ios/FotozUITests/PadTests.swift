@@ -99,6 +99,7 @@ final class PadTests: XCTestCase {
         app.coordinate(withNormalizedOffset: CGVector(dx: 0.2, dy: 0.8)).tap()
         Thread.sleep(forTimeInterval: 1)
         app.typeKey(.escape, modifierFlags: [])
+        shot("pad-08-esc")
         XCTAssertTrue(button("Details").waitForNonExistence(timeout: 5), "Esc leaves the photo")
         Thread.sleep(forTimeInterval: 1.5)
 
