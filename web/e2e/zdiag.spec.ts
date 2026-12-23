@@ -1,5 +1,5 @@
 import { test, type Page } from "@playwright/test";
-import { open, settled, tile } from "./helpers";
+import { open, settled } from "./helpers";
 
 const base = "http://localhost:4174/";
 async function look(page: Page, name: string, run: (step: (n: string) => void) => Promise<void>) {
@@ -24,7 +24,6 @@ test("aside", async ({ browser }) => {
   const c = await page.context().newCDPSession(page);
   const send = (type: "touchStart" | "touchMove" | "touchEnd", p: [number, number][]) => c.send("Input.dispatchTouchEvent", { type, touchPoints: p.map(([x, y], id) => ({ x, y, id })) });
   const drag = async (a: [number, number], b: [number, number]) => { await send("touchStart", [a]); for (let i = 1; i <= 8; i++) { await send("touchMove", [[a[0] + ((b[0] - a[0]) * i) / 8, a[1] + ((b[1] - a[1]) * i) / 8]]); await page.waitForTimeout(16); } await send("touchEnd", []); };
-  const room = async (n: string) => console.log(`DIAG viewer: ${n} ${await page.evaluate(() => { const w = window as unknown as { log?: string[] }; if (!w.log) { w.log = []; for (const t of ["pointerdown", "pointerup", "pointercancel", "popstate"]) addEventListener(t, (e) => w.log!.push(`${t}:${(e as PointerEvent).pointerId ?? ""}`), true); } const s = document.querySelector(".shell")!, r = s.querySelector(".card")!.getBoundingClientRect(); return `${s.getAttribute("data-room")} ${s.getAttribute("style")} card ${r.top}-${r.bottom} at ${document.elementFromPoint(200, 460)?.className} ${w.log.splice(0).join(",")}`; })}`);
   await look(page, "aside", async (step) => {
     const what = async (n: string) => console.log(`DIAG ${n} ${await page.evaluate(() => { const w = window as unknown as { log?: string[] }; if (!w.log) { w.log = []; for (const t of ["pointerdown", "pointerup", "pointercancel", "click", "touchstart"]) addEventListener(t, (e) => w.log!.push(`${t}:${(e.target as Element)?.className}@${(e as PointerEvent).clientX}`), true); } const r = document.querySelector(".card")!.getBoundingClientRect(); return `${document.querySelector(".shell")!.getAttribute("data-room")} card ${r.left}-${r.right} at20 ${document.elementFromPoint(20, 300)?.className} at50 ${document.elementFromPoint(50, 300)?.className} vv ${visualViewport!.scale} ${innerWidth} ${w.log.splice(0).join(",")}`; })}`);
     await what("home"); await drag([360, 420], [70, 425]); step("dragged"); await what("now"); await page.waitForTimeout(500); await what("later");
