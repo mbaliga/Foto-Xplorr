@@ -97,7 +97,11 @@ export function Viewer(p: { onClose: () => void; onRoom: (r: "top" | "bottom" | 
 
   // ---- fingers, mouse, wheel ----
   const sphere = useRef<Sphere | null>(null);
+  const now = useRef({ place, step, width: size.w, onRoom: p.onRoom });
+  now.current = { place, step, width: size.w, onRoom: p.onRoom };
+  // Listens once: a finger already down must not be forgotten because the window changed under it.
   useEffect(() => {
+    const place: typeof now.current.place = (v, smooth) => now.current.place(v, smooth), step: typeof now.current.step = (...a) => now.current.step(...a);
     const el = stage.current!;
     const down = new Map<number, { x: number; y: number }>();
     let start = { x: 0, y: 0, t: 0 }, axis: "" | "x" | "y" | "pan" | "pinch" = "", last = { x: 0, y: 0 }, spread = 0, tapAt = 0, tapTimer = 0, vx = 0;
@@ -134,13 +138,13 @@ export function Viewer(p: { onClose: () => void; onRoom: (r: "top" | "bottom" | 
       if (!down.delete(e.pointerId)) return;
       const dx = e.clientX - start.x, dy = e.clientY - start.y;
       if (axis === "pinch") { if (down.size === 1) { axis = "pan"; last = mid(); } else if (!down.size) place(view.current.s < 1 ? HOME : { ...view.current, s: Math.min(most(), view.current.s) }, true); return; }
-      if (axis === "x") { track.current!.style.transform = ""; if (e.type !== "pointercancel" && (Math.abs(dx) > size.w * 0.28 || Math.abs(vx) > 5) && Math.sign(vx || dx) === Math.sign(dx)) step(dx < 0 ? 1 : -1, dx); else if (dx) track.current!.animate([{ transform: `translateX(${dx}px)` }, { transform: "none" }], { duration: 200, easing: "ease-out" }); }
+      if (axis === "x") { track.current!.style.transform = ""; if (e.type !== "pointercancel" && (Math.abs(dx) > now.current.width * 0.28 || Math.abs(vx) > 5) && Math.sign(vx || dx) === Math.sign(dx)) step(dx < 0 ? 1 : -1, dx); else if (dx) track.current!.animate([{ transform: `translateX(${dx}px)` }, { transform: "none" }], { duration: 200, easing: "ease-out" }); }
       else if (axis === "pan") { if (!down.size) place(view.current.s < 1 ? HOME : { ...view.current, s: Math.min(most(), view.current.s) }, true); if (down.size || Math.hypot(dx, dy) > 9) { if (!down.size) axis = ""; return; } }
-      if (axis === "y") { place(HOME, true); if (e.type !== "pointercancel" && Math.abs(dy) > 56) p.onRoom(dy > 0 ? "top" : "bottom"); }
+      if (axis === "y") { place(HOME, true); if (e.type !== "pointercancel" && Math.abs(dy) > 56) now.current.onRoom(dy > 0 ? "top" : "bottom"); }
       else if (axis !== "x" && Math.hypot(dx, dy) < 9 && performance.now() - start.t < 500 && e.type === "pointerup" && !sphere.current) {
-        const now = performance.now(), r = el.getBoundingClientRect(), px = e.clientX - r.x - r.width / 2, py = e.clientY - r.y - r.height / 2;
+        const clock = performance.now(), r = el.getBoundingClientRect(), px = e.clientX - r.x - r.width / 2, py = e.clientY - r.y - r.height / 2;
         clearTimeout(tapTimer);
-        if (now - tapAt < 300) { tapAt = 0; const s2 = doubleZoom(box.current[0], box.current[2], devicePixelRatio || 1); place(view.current.s > 1 ? HOME : zoomAt(HOME, s2, px, py), true); } else { tapAt = now; tapTimer = window.setTimeout(() => { if (look.get().playing) look.set({ playing: false }); setChrome((c) => !c); }, e.pointerType === "mouse" ? 220 : 240); }
+        if (clock - tapAt < 300) { tapAt = 0; const s2 = doubleZoom(box.current[0], box.current[2], devicePixelRatio || 1); place(view.current.s > 1 ? HOME : zoomAt(HOME, s2, px, py), true); } else { tapAt = clock; tapTimer = window.setTimeout(() => { if (look.get().playing) look.set({ playing: false }); setChrome((c) => !c); }, e.pointerType === "mouse" ? 220 : 240); }
       }
       axis = "";
     };
@@ -149,7 +153,7 @@ export function Viewer(p: { onClose: () => void; onRoom: (r: "top" | "bottom" | 
       e.preventDefault();
       if (sphere.current) return sphere.current.closer(Math.exp(-e.deltaY / 400));
       const r = el.getBoundingClientRect(), px = e.clientX - r.x - r.width / 2, py = e.clientY - r.y - r.height / 2;
-      if (!e.ctrlKey && Math.abs(e.deltaX) > Math.abs(e.deltaY) * 1.5 && view.current.s === 1) { const now = performance.now(); if (Math.abs(e.deltaX) > 24 && now - turned > 420) { turned = now; step(e.deltaX > 0 ? 1 : -1); } return; }
+      if (!e.ctrlKey && Math.abs(e.deltaX) > Math.abs(e.deltaY) * 1.5 && view.current.s === 1) { const clock = performance.now(); if (Math.abs(e.deltaX) > 24 && clock - turned > 420) { turned = clock; step(e.deltaX > 0 ? 1 : -1); } return; }
       if (view.current.s > 1 && !e.ctrlKey && (e.deltaX || !Number.isInteger(e.deltaY))) return place({ ...view.current, x: view.current.x - e.deltaX, y: view.current.y - e.deltaY });
       place(zoomAt(view.current, Math.max(1, Math.min(most(), view.current.s * Math.exp(-e.deltaY / (e.ctrlKey ? 90 : 320)))), px, py));
     };
@@ -157,7 +161,7 @@ export function Viewer(p: { onClose: () => void; onRoom: (r: "top" | "bottom" | 
     el.addEventListener("pointerdown", press); el.addEventListener("pointermove", move); el.addEventListener("pointerup", lift); el.addEventListener("pointercancel", lift);
     el.addEventListener("wheel", wheel, { passive: false }); el.addEventListener("gesturestart", no); el.addEventListener("dragstart", no);
     return () => { clearTimeout(tapTimer); el.removeEventListener("pointerdown", press); el.removeEventListener("pointermove", move); el.removeEventListener("pointerup", lift); el.removeEventListener("pointercancel", lift); el.removeEventListener("wheel", wheel); el.removeEventListener("gesturestart", no); el.removeEventListener("dragstart", no); };
-  }, [place, step, size.w]);
+  }, []);
 
   useEffect(() => {
     const key = (e: KeyboardEvent) => {

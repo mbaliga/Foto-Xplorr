@@ -112,6 +112,8 @@ test("a kept copy is there after a reload", async ({ page }) => {
   test.skip(!(await page.getByTestId("keep").count()), "this build of WebKit has no storage of its own");
   page.on("console", (m) => { if (m.type() === "error") console.log("page:", m.text()); });
   await page.getByTestId("keep").click();
+  await page.waitForTimeout(2500);
+  console.log("kept copy says:", await page.getByTestId("toast").allTextContents());
   await expect(page.getByTestId("library")).toHaveCount(0);
   await page.reload();
   await expect.poll(() => shownCount(page).catch(() => 0)).toBe(2);

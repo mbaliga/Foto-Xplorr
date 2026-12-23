@@ -33,11 +33,10 @@ export function Pick<T extends string | number>(p: { label: string; value: T; op
 
 export function Switch(p: { label: string; on: boolean; onChange: (v: boolean) => void; hint?: string }) {
   return (
-    <label class="field switch">
-      <span class="field-name">{p.label}{p.hint && <Hint text={p.hint} />}</span>
-      <input type="checkbox" role="switch" checked={p.on} onChange={(e) => p.onChange(e.currentTarget.checked)} />
-      <i aria-hidden="true" />
-    </label>
+    <div class="field switch">
+      <label>{p.label}<input type="checkbox" role="switch" checked={p.on} onChange={(e) => p.onChange(e.currentTarget.checked)} /><i aria-hidden="true" /></label>
+      {p.hint && <Hint text={p.hint} />}
+    </div>
   );
 }
 

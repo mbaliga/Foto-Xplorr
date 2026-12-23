@@ -79,11 +79,11 @@ textarea.bare-input { width: 100%; resize: none; }
 .picks { display: flex; flex-wrap: wrap; margin-left: -11px; }
 .pick { min-height: 38px; padding: 6px 11px; border-radius: 19px; color: var(--dim); transition: background var(--quick), color var(--quick); white-space: nowrap; }
 .pick.on { background: var(--raised); color: var(--ink); }
-.switch { flex-direction: row; align-items: center; justify-content: space-between; min-height: 44px; cursor: pointer; }
-.switch .field-name { font-size: 15px; color: var(--ink); }
+.switch { flex-direction: row; align-items: center; min-height: 44px; }
+.switch label { flex: 1; display: flex; align-items: center; justify-content: space-between; gap: 14px; min-height: 44px; cursor: pointer; position: relative; }
 .switch input { position: absolute; opacity: 0; width: 1px; height: 1px; }
-.switch > i { width: 40px; height: 24px; border-radius: 12px; background: var(--raised); position: relative; flex: none; transition: background var(--quick); }
-.switch > i::after { content: ""; position: absolute; left: 4px; top: 4px; width: 16px; height: 16px; border-radius: 50%; background: var(--dim); transition: transform var(--quick), background var(--quick); }
+.switch i { width: 40px; height: 24px; border-radius: 12px; background: var(--raised); position: relative; flex: none; transition: background var(--quick); }
+.switch i::after { content: ""; position: absolute; left: 4px; top: 4px; width: 16px; height: 16px; border-radius: 50%; background: var(--dim); transition: transform var(--quick), background var(--quick); }
 .switch input:checked + i { background: var(--accent); }
 .switch input:checked + i::after { transform: translateX(16px); background: var(--on-accent); }
 .switch input:focus-visible + i { outline: 2px solid var(--accent); outline-offset: 2px; }
@@ -315,13 +315,13 @@ input[type="range"]::-moz-range-thumb { width: 20px; height: 20px; border-radius
 /* ---- the editor ---- */
 .editor { position: fixed; inset: 0; z-index: 20; background: #0d0d10; color: var(--ink); display: flex; flex-direction: column; user-select: none; -webkit-user-select: none; }
 .editor-top { display: flex; align-items: center; padding: max(6px, env(safe-area-inset-top)) 18px 6px 8px; }
-.editor-stage { flex: 1; min-height: 0; position: relative; margin: 6px 18px 10px; }
+.editor-stage { flex: 1; min-height: 0; position: relative; margin: 8px 24px 22px; }
 .easel { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); }
 .easel canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
 .over { pointer-events: none; } .over.drawing { pointer-events: auto; touch-action: none; cursor: crosshair; }
 .before-mark { position: absolute; left: 12px; top: 12px; padding: 4px 13px; border-radius: 15px; background: rgba(13, 13, 16, .72); font-size: 13px; }
-.crop { position: absolute; box-shadow: 0 0 0 4000px rgba(13, 13, 16, .66); clip-path: none; touch-action: none; cursor: move; outline: 1.5px solid #fff; }
-.editor-stage:has(.crop) { overflow: hidden; margin: 0; padding: 0; } .editor-stage:has(.crop) .easel { clip-path: inset(-14px); }
+.crop-dim { position: absolute; inset: 0; overflow: hidden; pointer-events: none; } .crop-dim i { position: absolute; box-shadow: 0 0 0 4000px rgba(13, 13, 16, .66); }
+.crop { position: absolute; touch-action: none; cursor: move; outline: 1.5px solid #fff; }
 .thirds { position: absolute; inset: 0; background: linear-gradient(to right, transparent calc(33.33% - .5px), rgba(255,255,255,.4) 33.33%, transparent calc(33.33% + .5px), transparent calc(66.66% - .5px), rgba(255,255,255,.4) 66.66%, transparent calc(66.66% + .5px)), linear-gradient(transparent calc(33.33% - .5px), rgba(255,255,255,.4) 33.33%, transparent calc(33.33% + .5px), transparent calc(66.66% - .5px), rgba(255,255,255,.4) 66.66%, transparent calc(66.66% + .5px)); }
 .crop b { position: absolute; width: 44px; height: 44px; margin: -22px; touch-action: none; }
 .crop b::after { content: ""; position: absolute; inset: 15px; border-radius: 50%; background: #fff; }

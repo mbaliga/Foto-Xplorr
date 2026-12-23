@@ -52,6 +52,8 @@ export function Grid(p: { onOpen: (index: number) => void; quiet: boolean; inset
   const kept = useRef<{ id: string; dy: number } | null>(null);
   const before = useRef<{ l: Layout; shown: Item[]; years: boolean } | null>(null);
   const jump = useRef<number | null>(null);
+  /** Held over several steps of the ladder, so going out and in again ends where it began; any scrolling by hand lets go. */
+  const steady = useRef<{ id: string; dy: number; top: number } | null>(null);
   const look = useCallback(() => {
     const el = scroller.current!;
     const top = el.scrollTop;
@@ -71,12 +73,13 @@ export function Grid(p: { onOpen: (index: number) => void; quiet: boolean; inset
     if (jump.current !== null) { anchorIndex = jump.current; dy = size.h * 0.22; jump.current = null; }
     else if (changed && !years && was) {
       const from = mid && !was.years ? nearest(was.l, mid.x, el.scrollTop + mid.y) : -1;
-      const id = from >= 0 ? was.shown[from]?.id : kept.current?.id;
-      if (id) { anchorIndex = shown.findIndex((i) => i.id === id); dy = from >= 0 ? was.l.y[from]! - el.scrollTop : kept.current!.dy; }
+      const hold = from >= 0 ? { id: was.shown[from]!.id, dy: was.l.y[from]! - el.scrollTop } : steady.current ?? kept.current;
+      if (hold) { anchorIndex = shown.findIndex((i) => i.id === hold.id); dy = hold.dy; steady.current = { ...hold, top: 0 }; }
     }
     if (anchorIndex >= 0 && l.rows.length) {
       const old = was && !was.years ? { l: was.l, shown: was.shown, top: el.scrollTop } : null;
       el.scrollTop = Math.max(0, l.y[anchorIndex]! - dy);
+      if (steady.current) steady.current.top = el.scrollTop;
       if (old && old.l.rung !== l.rung && old.l.rung.name !== l.rung.name) fly.current = old;
     }
     if (years && was && !was.years) { const t = times[was.shown === shown ? nearest(was.l, 0, el.scrollTop + 40) : 0]; if (t) field.current?.querySelector(`[data-year="${new Date(t).getFullYear()}"]`)?.scrollIntoView(); }
@@ -102,7 +105,7 @@ export function Grid(p: { onOpen: (index: number) => void; quiet: boolean; inset
   });
 
   const idle = useRef(0);
-  const onScroll = () => { look(); if (resting) setResting(false); clearTimeout(idle.current); idle.current = window.setTimeout(() => setResting(true), 900); };
+  const onScroll = () => { look(); if (steady.current && Math.abs(steady.current.top - scroller.current!.scrollTop) > 2) steady.current = null; if (resting) setResting(false); clearTimeout(idle.current); idle.current = window.setTimeout(() => setResting(true), 900); };
 
   // ---- the ladder ----
   const pinchAt = useRef<{ x: number; y: number } | null>(null);

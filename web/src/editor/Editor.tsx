@@ -40,8 +40,8 @@ export function Editor(p: { item: Item; onClose: () => void }) {
   }, [item]);
   useLayoutEffect(() => { const o = new ResizeObserver(() => { const s = stage.current; if (s) setRoom({ w: s.clientWidth, h: s.clientHeight }); }); o.observe(stage.current!); return () => o.disconnect(); }, []);
 
-  const commit = useCallback((n: Recipe) => { setPast((h) => [...h.slice(0, at + 1), n]); setAt(at + 1); setLive(n); }, [at]);
   const timer = useRef(0);
+  const commit = useCallback((n: Recipe) => { clearTimeout(timer.current); setPast((h) => [...h.slice(0, at + 1), n]); setAt(at + 1); setLive(n); }, [at]);
   /** While a slider moves the picture follows; a moment after it rests that becomes one step to undo. */
   const slide = (n: Recipe) => { setLive(n); clearTimeout(timer.current); timer.current = window.setTimeout(() => commit(n), 450); };
   const go = (d: number) => { clearTimeout(timer.current); const n = at + d; if (past[n]) { setAt(n); setLive(past[n]!); } };
@@ -173,12 +173,13 @@ function mapDrawing(d: Drawing, f: (p: [number, number]) => [number, number]): D
 
 function CropBox(p: { r: Rect; w: number; h: number; grab: (h: string) => (e: PointerEvent) => void }) {
   const { r, w, h } = p;
-  return (
+  return (<>
+    <div class="crop-dim"><i style={{ left: `${r.x * w}px`, top: `${r.y * h}px`, width: `${r.w * w}px`, height: `${r.h * h}px` }} /></div>
     <div class="crop" style={{ left: `${r.x * w}px`, top: `${r.y * h}px`, width: `${r.w * w}px`, height: `${r.h * h}px` }} onPointerDown={p.grab("move")} data-testid="crop">
       <i class="thirds" />
       {["n", "e", "s", "w", "nw", "ne", "se", "sw"].map((x) => <b key={x} class={x} onPointerDown={p.grab(x)} data-handle={x} />)}
     </div>
-  );
+  </>);
 }
 
 function Looks(p: { base: ImageBitmap | null; now: Tone; onPick: (t: Partial<Tone>) => void }) {

@@ -123,6 +123,8 @@ export function App() {
     return () => removeEventListener("keydown", key);
   });
 
+  useEffect(() => { if (s.chosen.size) setSearching(false); }, [s.chosen.size]);
+
   const state = s.room ?? "home";
   const inset = { top: s.busy ? 40 : 12, bottom: 92 };
   return (
