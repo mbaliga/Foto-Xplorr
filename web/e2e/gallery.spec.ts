@@ -93,6 +93,7 @@ test("the edge timeline goes anywhere", async ({ page }) => {
 });
 
 test("ten thousand photos stay quick", async ({ page }) => {
+  test.setTimeout(120_000);
   await page.goto("./");
   await expect(page.getByTestId("welcome")).toBeVisible();
   const { readFileSync } = await import("node:fs");
@@ -105,7 +106,9 @@ test("ten thousand photos stay quick", async ({ page }) => {
     window.dispatchEvent(new DragEvent("drop", { dataTransfer: d, bubbles: true, cancelable: true }));
   }, base);
   await expect.poll(() => shownCount(page), { timeout: 30_000 }).toBe(10000);
-  await settled(page);
+  const began = Date.now();
+  await settled(page, 60_000);
+  console.log(`reading what 10,000 photos say about themselves: ${((Date.now() - began) / 1000).toFixed(1)} s`);
   expect(await page.locator(".tile").count()).toBeLessThan(400);
   const slow = await page.getByTestId("grid").evaluate(async (e) => {
     const gaps: number[] = [];

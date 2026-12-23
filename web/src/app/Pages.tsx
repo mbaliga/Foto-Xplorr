@@ -102,7 +102,7 @@ export function Welcome(p: { onAdd: () => void; onFolderInput: (() => void) | nu
         {s.waiting && <Word strong onClick={() => void reopen()} testid="reopen">Open {s.waiting.name} again</Word>}
         {canOpenFolder() ? <Word strong={!s.waiting} onClick={() => void openFolder()} testid="open-folder">Open a folder</Word> : <Word strong onClick={p.onAdd} testid="choose-files">Choose photos</Word>}
         {canOpenFolder() ? <Word onClick={p.onAdd} testid="choose-files">Choose photos</Word> : p.onFolderInput && <Word onClick={p.onFolderInput}>Choose a folder</Word>}
-        <p>or drop them here<Hint text="Fotoz works inside this page. Photos stay on this device; nothing is uploaded. An opened folder is remembered for next time. Chosen or dropped photos last until the tab is closed, unless you keep a copy." /></p>
+        <p>{matchMedia("(pointer: coarse)").matches ? "They stay on this device" : "or drop them here"}<Hint text="Fotoz works inside this page. Photos stay on this device; nothing is uploaded. An opened folder is remembered for next time. Chosen or dropped photos last until the tab is closed, unless you keep a copy." /></p>
       </div>
     </div>
   );

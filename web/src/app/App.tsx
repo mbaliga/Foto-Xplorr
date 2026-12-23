@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { label, parse } from "../core/search";
-import { monthYear } from "../core/dates";
+import { monthYear, shortMonthYear } from "../core/dates";
 import { count } from "../core/format";
 import { useStore } from "../core/store";
 import { grid, Grid, readout } from "../grid/Grid";
@@ -214,7 +214,7 @@ function Controls(p: { wide: boolean; searching: boolean; setSearching: (v: bool
       ) : (
         <div class="pill" {...drag}>
           <button type="button" class="pill-text" onClick={() => p.onRoom("top")} data-testid="readout">
-            {n ? <><b>{r.time !== null && rung < LAST_RUNG ? monthYear(r.time) : albumName(s)}</b><span>{rung < LAST_RUNG && p.wide ? `${(r.index + 1).toLocaleString()} of ` : ""}{n.toLocaleString()}</span></> : <b>{albumName(s)}</b>}
+            {n ? <><b>{r.time !== null && rung < LAST_RUNG ? (innerWidth < 480 ? shortMonthYear : monthYear)(r.time) : albumName(s)}</b><span>{rung < LAST_RUNG && p.wide ? `${(r.index + 1).toLocaleString()} of ` : ""}{n.toLocaleString()}</span></> : <b>{albumName(s)}</b>}
           </button>
           {p.wide && <><IconButton icon="minus" label="Smaller" onClick={() => grid.step(1)} disabled={rung >= top} /><input class="ladder" type="range" min={0} max={top} value={top - rung} aria-label="Zoom" aria-valuetext={RUNG_NAMES[rung]} onInput={(e) => prefer({ rung: top - +e.currentTarget.value })} style={{ "--a": "0%", "--b": `${((top - rung) / top) * 100}%` }} data-testid="ladder" /><IconButton icon="plus" label="Larger" onClick={() => grid.step(-1)} disabled={rung <= 0} /></>}
           <IconButton icon="settings" label="View options" onClick={() => p.onRoom("right")} testid="open-view" />

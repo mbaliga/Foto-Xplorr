@@ -170,8 +170,10 @@ function Rename(p: OpProps & { home: ReturnType<typeof homeOf>; onDone: () => vo
         <TextField label="New name" value={r.pattern} onInput={(pattern) => change({ pattern })} testid="rename-pattern" end={<Hint text="Words in curly brackets are filled in for each photo. {counter:3} is a number with three digits. The part after the dot never changes, and no two files get the same name." />} />
         <div class="tags">{TOKENS.map(([t, n]) => <button type="button" class="chip" key={t} onClick={() => change({ pattern: `${r.pattern}${r.pattern && !/[\s_-]$/.test(r.pattern) ? " " : ""}${t}` })}>{n}</button>)}</div>
       </div>
-      <TextField label="Find" value={r.find ?? ""} onInput={(find) => change({ find })} />
-      <TextField label="Replace with" value={r.replace ?? ""} onInput={(replace) => change({ replace })} />
+      <div class="pair">
+        <TextField label="Find" value={r.find ?? ""} onInput={(find) => change({ find })} />
+        <TextField label="Replace with" value={r.replace ?? ""} onInput={(replace) => change({ replace })} />
+      </div>
       {/\{counter/.test(r.pattern) && <TextField label="Count from" value={String(r.startAt)} type="number" onInput={(v) => change({ startAt: Math.max(0, Math.floor(+v || 0)) })} />}
       <Pick label="Letters" value={r.letters ?? "as is"} options={[["as is", "As typed"], ["lower", "small"], ["upper", "CAPITAL"]]} onChange={(letters) => change({ letters })} />
       <ol class="names" data-testid="rename-preview">{p.items.slice(0, 40).map((i, n) => <li key={i.id} class={names[n] === i.name ? "same" : ""}><span>{i.name}</span><b>{names[n]}</b></li>)}{p.items.length > 40 && <li class="same"><span>and {(p.items.length - 40).toLocaleString()} more</span></li>}</ol>

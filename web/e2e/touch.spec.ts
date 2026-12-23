@@ -32,7 +32,7 @@ test("drag the photos aside for the albums, and back; and for the view options",
   await page.waitForTimeout(400);
   await f.drag([360, 420], [70, 425]);
   await expect.poll(room).toBe("right");
-  await page.getByTestId("shut").tap({ position: { x: 20, y: 300 } });
+  await page.touchscreen.tap(20, 300); // what still shows of the photos
   await expect.poll(room).toBe("home");
 });
 

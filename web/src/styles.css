@@ -252,6 +252,8 @@ input[type="range"]::-moz-range-thumb { width: 20px; height: 20px; border-radius
 .op .slider { width: 220px; } .op .field.text { width: 250px; }
 .op .switch { gap: 14px; }
 .op-go { display: flex; align-items: center; flex-wrap: wrap; gap: 0 18px; width: 100%; }
+.op > .op-go { position: sticky; bottom: 0; z-index: 3; background: var(--room); box-shadow: 0 -10px 12px var(--room); }
+.pair { display: flex; gap: 14px; min-width: 0; } .op .pair .field.text { flex: 1; width: 190px; }
 .op-go .word { font-size: 19px; } .op-go .aside { margin: 0; }
 .wide-field { flex: 1 1 340px; display: flex; flex-direction: column; gap: 10px; } .wide-field .field.text { width: 100%; }
 .names { list-style: none; flex: 1 1 340px; max-height: 190px; overflow: auto; font-size: 13.5px; line-height: 1.75; min-width: 0; }
@@ -259,7 +261,7 @@ input[type="range"]::-moz-range-thumb { width: 20px; height: 20px; border-radius
 .note-line { width: 100%; color: var(--dim); font-size: 14px; max-width: 70ch; }
 @media (max-width: 599px) {
   .acts { flex-direction: column; gap: 0; padding: 18px 26px max(20px, env(safe-area-inset-bottom)); } .acts .word { width: 100%; }
-  .op { gap: 14px 24px; padding: 12px 24px max(20px, env(safe-area-inset-bottom)); } .op .slider, .op .field.text, .op .field { width: 100%; }
+  .op { gap: 14px 24px; padding: 12px 24px max(20px, env(safe-area-inset-bottom)); } .op .slider, .op .field.text, .op .field, .pair { width: 100%; }
   .info { gap: 18px 34px; padding: max(22px, env(safe-area-inset-top)) 24px 24px; }
 }
 

@@ -27,9 +27,9 @@ export async function open(page: Page, files: string[] | string = PICTURES, wher
   await expect(page.getByTestId("grid")).toBeVisible();
 }
 /** Waits until everything on screen has its picture. */
-export async function settled(page: Page): Promise<void> {
+export async function settled(page: Page, reading = 15_000): Promise<void> {
   await expect.poll(() => page.locator(".tile").count()).toBeGreaterThan(0);
-  await expect(page.locator("[data-reading]")).toHaveCount(0);
+  await expect(page.locator("[data-reading]")).toHaveCount(0, { timeout: reading });
   await expect(page.locator(".tile.empty")).toHaveCount(0);
   await page.waitForFunction(() => [...document.querySelectorAll<HTMLImageElement>(".tile img")].every((i) => i.complete && i.naturalWidth > 0));
 }

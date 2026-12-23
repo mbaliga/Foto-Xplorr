@@ -23,28 +23,13 @@ test("switch", async ({ page }) => {
   await look(page, "switch", async (step) => {
     await tile(page, "wood").hover(); await tile(page, "wood").locator("[data-pick]").click();
     await page.getByTestId("more").click(); await page.getByTestId("act-zip").click(); await page.getByTestId("zip-password").fill("x1");
-    step("press"); await page.getByText("Hide the file names too").click(); step("pressed"); await page.waitForTimeout(500);
-  });
-});
-test("escape", async ({ page }) => {
-  await open(page, undefined, base); await settled(page);
-  await look(page, "escape", async (step) => {
-    await tile(page, "city").hover(); await tile(page, "city").locator("[data-pick]").click(); step("picked");
-    await page.keyboard.press("Escape"); step("escaped"); await page.waitForTimeout(500);
-    await page.getByTestId("open-search").click({ timeout: 5000 }); step("search");
-  });
-});
-test("aside", async ({ browser }) => {
-  const page = await (await browser.newContext({ viewport: { width: 412, height: 839 }, hasTouch: true, isMobile: true, deviceScaleFactor: 2.6 })).newPage();
-  await open(page, undefined, base); await settled(page);
-  const c = await page.context().newCDPSession(page);
-  const send = (type: "touchStart" | "touchMove" | "touchEnd", p: [number, number][]) => c.send("Input.dispatchTouchEvent", { type, touchPoints: p.map(([x, y], id) => ({ x, y, id })) });
-  const drag = async (a: [number, number], b: [number, number]) => { await send("touchStart", [a]); for (let i = 1; i <= 8; i++) { await send("touchMove", [[a[0] + ((b[0] - a[0]) * i) / 8, a[1] + ((b[1] - a[1]) * i) / 8]]); await page.waitForTimeout(16); } await send("touchEnd", []); };
-  await look(page, "aside", async (step) => {
-    await drag([60, 420], [340, 425]); step("dragged"); await page.waitForTimeout(500);
-    await page.locator('[data-album="folder:Goa"]').click({ timeout: 6000 }); step("album"); await page.waitForTimeout(500);
-    await drag([360, 420], [70, 425]); step("dragged back"); await page.waitForTimeout(500);
-    await page.getByTestId("shut").tap({ position: { x: 20, y: 300 }, timeout: 5000 }); step("shut"); await page.waitForTimeout(500);
+    step("press");
+    const where = () => page.evaluate(() => { const i = document.querySelector("[role=switch]")! as HTMLInputElement, r = i.getBoundingClientRect(); return `${r.x},${r.y} ${r.width}x${r.height} on ${i.checked} count ${document.querySelectorAll("[role=switch]").length} hit ${document.elementFromPoint(r.x, r.y)?.outerHTML.slice(0, 80)}`; });
+    console.log("DIAG where", await where());
+    await page.getByRole("switch", { name: "Hide the file names too" }).check({ force: true, timeout: 6000 }).catch((e) => console.log("DIAG check failed", String(e).slice(0, 700)));
+    console.log("DIAG where", await where());
+    console.log("DIAG named", await page.getByRole("switch", { name: "Hide the file names too" }).count(), await page.getByRole("switch").evaluateAll((l) => l.map((e) => e.closest("label")?.textContent)));
+    step("pressed"); await page.waitForTimeout(500);
   });
 });
 test("viewer", async ({ browser }) => {
@@ -57,8 +42,12 @@ test("viewer", async ({ browser }) => {
   await look(page, "viewer", async (step) => {
     await tile(page, "ridge").tap(); await page.waitForTimeout(700); await room("open");
     await drag([330, 400], [60, 405]); await page.waitForTimeout(500); await room("next"); step((await page.getByTestId("viewer").getAttribute("aria-label")) ?? "");
+    const pinch = async (a: number, b: number) => { const at = (g: number): [number, number][] => [[200 - g / 2, 400], [200 + g / 2, 400]]; await send("touchStart", at(a)); for (let i = 1; i <= 10; i++) { await send("touchMove", at(a + ((b - a) * i) / 10)); await page.waitForTimeout(20); } await send("touchEnd", []); };
+    const ph = async () => console.log("DIAG viewer photo", await page.evaluate(() => (document.querySelector(".slide.here .photo") as HTMLElement)?.style.cssText));
+    await pinch(80, 300); await page.waitForTimeout(350); await room("pinched"); await ph();
+    await pinch(300, 40); await page.waitForTimeout(350); await room("back out"); await ph();
     await drag([200, 300], [205, 480]); await page.waitForTimeout(600); await room("down");
-    await page.goBack(); await page.waitForTimeout(600); await room("back");
+    await page.goBack(); await page.waitForTimeout(450); await room("back"); await ph();
     await drag([200, 460], [205, 260]); await page.waitForTimeout(600); await room("up");
   });
 });
