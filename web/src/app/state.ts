@@ -45,6 +45,8 @@ export interface State {
   op: string | null;
   marks: Marks;
   busy: Busy | null;
+  /** True while the files' own notes are still being read, so dates may still move. */
+  reading: boolean;
   note: Note | null;
   /** Goes up whenever sizes or dates arrive, so layouts know to redo themselves. */
   version: number;
@@ -52,7 +54,7 @@ export interface State {
 
 export const app = createStore<State>({
   ready: false, sources: [], waiting: null, files: [], items: [], shown: [], album: "all", query: "", order: "newest", rung: 2, squares: false, timeline: true, autoplay: true,
-  theme: "system", room: null, page: null, chosen: new Set(), open: null, editing: null, op: null, marks: new Map(), busy: null, note: null, version: 0,
+  theme: "system", room: null, page: null, chosen: new Set(), open: null, editing: null, op: null, marks: new Map(), busy: null, reading: false, note: null, version: 0,
 });
 const { get, set } = app;
 
@@ -136,7 +138,8 @@ const fresh = new Map<Item, Partial<Meta>>();
 let timer = 0;
 function learned(i: Item, m: Partial<Meta>): void { fresh.set(i, { ...fresh.get(i), ...m }); timer ||= window.setTimeout(settle, get().version < 3 ? 160 : 700); }
 function settle(): void {
-  timer = 0;
+  clearTimeout(timer); timer = 0;
+  if (!fresh.size) return;
   const save: [string, unknown][] = [];
   let moved = false, partners = false;
   for (const [i, m] of fresh) {
@@ -144,7 +147,7 @@ function settle(): void {
     i.meta = { ...(was ?? { w: 0, h: 0 }), ...m };
     if (!was || was.w !== i.meta.w || was.h !== i.meta.h || was.taken !== i.meta.taken || was.duration !== i.meta.duration) moved = true;
     if (!was || was.duration !== i.meta.duration) partners = true;
-    save.push([cacheKey(i), i.meta]);
+    if (i.meta.read) save.push([cacheKey(i), i.meta]);
   }
   fresh.clear();
   void db.putAll("meta", save);
@@ -163,9 +166,13 @@ async function readAll(items: Item[]): Promise<void> {
   const mine = ++reading;
   const order = [...items].sort((a, b) => taken(b) - taken(a));
   let at = 0;
-  const lane = async () => { while (at < order.length) { const i = order[at++]!; if (i.meta) continue; try { learned(i, await probeItem(i, 1)); } catch { learned(i, { w: 0, h: 0 }); } } };
+  const lane = async () => { while (at < order.length) { const i = order[at++]!; if (i.meta?.read) continue; try { const m = await probeItem(i, 1); learned(i, m.w ? m : { ...m, w: i.meta?.w ?? 0, h: i.meta?.h ?? 0 }); } catch { learned(i, { read: true }); } } };
+  set({ reading: true });
   await Promise.all(Array.from({ length: 6 }, lane));
-  if (mine === reading) void warm();
+  if (mine !== reading) return;
+  settle();
+  set({ reading: false });
+  void warm();
 }
 /** When nothing else is going on, small pictures are made ahead of being scrolled to. */
 async function warm(): Promise<void> {

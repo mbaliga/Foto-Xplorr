@@ -107,7 +107,7 @@ export function picture(i: Item, tier: Tier, rank: Rank, signal?: AbortSignal): 
 async function draw(i: Item, edge: number, rank: Rank, signal?: AbortSignal): Promise<Thumb> {
   const ask = async (bitmap?: ImageBitmap): Promise<Ask> => ({ op: "thumb", file: await i.file(), kind: i.kind, ext: i.ext, meta: i.meta ?? { w: 0, h: 0 }, edge, bitmap });
   if (i.kind !== "video" && i.ext !== "svg") {
-    if (i.kind === "raw" && !i.meta?.preview) { const m = await probeItem(i, rank); onLearn(i, m); i = { ...i, meta: { ...m, ...i.meta, preview: m.preview } }; }
+    if (i.kind === "raw" && !i.meta?.read) { const m = await probeItem(i, rank); onLearn(i, m); i = { ...i, meta: { ...m, ...i.meta, preview: m.preview } }; }
     try { return await send<Thumb>(() => ask(), rank, signal); } catch (e) { if (!(e as { page?: boolean }).page || i.kind === "raw") throw e; }
   }
   const bmp = i.kind === "video" ? await frame(i, signal) : await throughImage(i, edge);

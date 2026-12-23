@@ -135,8 +135,9 @@ export function Viewer(p: { onClose: () => void; onRoom: (r: "top" | "bottom" | 
       const dx = e.clientX - start.x, dy = e.clientY - start.y;
       if (axis === "pinch") { if (down.size === 1) { axis = "pan"; last = mid(); } else if (!down.size) place(view.current.s < 1 ? HOME : { ...view.current, s: Math.min(most(), view.current.s) }, true); return; }
       if (axis === "x") { track.current!.style.transform = ""; if (e.type !== "pointercancel" && (Math.abs(dx) > size.w * 0.28 || Math.abs(vx) > 5) && Math.sign(vx || dx) === Math.sign(dx)) step(dx < 0 ? 1 : -1, dx); else if (dx) track.current!.animate([{ transform: `translateX(${dx}px)` }, { transform: "none" }], { duration: 200, easing: "ease-out" }); }
-      else if (axis === "y") { place(HOME, true); if (e.type !== "pointercancel" && Math.abs(dy) > 56) p.onRoom(dy > 0 ? "top" : "bottom"); }
-      else if (Math.hypot(dx, dy) < 9 && performance.now() - start.t < 500 && e.type === "pointerup" && !sphere.current) {
+      else if (axis === "pan") { if (!down.size) place(view.current.s < 1 ? HOME : { ...view.current, s: Math.min(most(), view.current.s) }, true); if (down.size || Math.hypot(dx, dy) > 9) { if (!down.size) axis = ""; return; } }
+      if (axis === "y") { place(HOME, true); if (e.type !== "pointercancel" && Math.abs(dy) > 56) p.onRoom(dy > 0 ? "top" : "bottom"); }
+      else if (axis !== "x" && Math.hypot(dx, dy) < 9 && performance.now() - start.t < 500 && e.type === "pointerup" && !sphere.current) {
         const now = performance.now(), r = el.getBoundingClientRect(), px = e.clientX - r.x - r.width / 2, py = e.clientY - r.y - r.height / 2;
         clearTimeout(tapTimer);
         if (now - tapAt < 300) { tapAt = 0; const s2 = doubleZoom(box.current[0], box.current[2], devicePixelRatio || 1); place(view.current.s > 1 ? HOME : zoomAt(HOME, s2, px, py), true); } else { tapAt = now; tapTimer = window.setTimeout(() => { if (look.get().playing) look.set({ playing: false }); setChrome((c) => !c); }, e.pointerType === "mouse" ? 220 : 240); }

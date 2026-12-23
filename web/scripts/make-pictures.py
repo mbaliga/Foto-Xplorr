@@ -5,7 +5,6 @@
 
 Landscapes are ray-cast height fields with sun, haze and grain; the rest are painted from noise.
 """
-import json
 import os
 import subprocess
 import sys
@@ -328,14 +327,12 @@ def exif(i, name, folder, when, turn=1):
 def main():
     os.makedirs(OUT, exist_ok=True)
     only = set(sys.argv[1:])
-    listing = []
     days = ["2026:12:20", "2026:12:20", "2026:12:19", "2026:12:13", "2026:12:13", "2026:12:13", "2026:12:12", "2026:11:29", "2026:11:29", "2026:11:14",
             "2026:11:14", "2026:11:14", "2026:11:14", "2026:10:31", "2026:10:03", "2026:10:03", "2026:08:22", "2026:08:22", "2026:05:09", "2026:05:09",
             "2026:01:26", "2025:12:31", "2025:12:31", "2025:03:15"]
     for i, (name, (w, h), draw) in enumerate(SCENES):
         folder = FOLDERS.get(name, "")
         path = os.path.join(OUT, folder, f"{name}.jpg")
-        listing.append({"file": f"{folder}/{name}.jpg".lstrip("/"), "w": w, "h": h})
         if only and name not in only:
             continue
         os.makedirs(os.path.dirname(path), exist_ok=True)
@@ -379,7 +376,6 @@ def main():
                         "-movflags", "+faststart", "-metadata", "creation_time=2026-11-29T09:12:00Z", "-metadata", "location=+15.2990+74.1240/", clip], check=True)
         subprocess.run(["ffmpeg", "-loglevel", "error", "-y", "-i", clip, "-c:v", "libvpx-vp9", "-b:v", "0", "-crf", "44", os.path.join(OUT, "Goa", "waves.webm")], check=True)
         print("clip", os.path.getsize(clip))
-    json.dump(listing, open(os.path.join(OUT, "list.json"), "w"), indent=1)
 
 
 main()

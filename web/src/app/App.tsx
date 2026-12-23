@@ -52,7 +52,7 @@ export function App() {
   // ---- how tall the top and bottom rooms are, so the photos move exactly that far ----
   useLayoutEffect(() => {
     const el = shell.current!;
-    const measure = () => { for (const r of ["top", "bottom"] as const) { const b = el.querySelector<HTMLElement>(`.room.${r} > .room-in`); if (b) el.style.setProperty(`--${r}`, `${Math.min(b.scrollHeight, innerHeight * (viewing ? 0.62 : 0.72))}px`); } };
+    const measure = () => { for (const r of ["top", "bottom"] as const) { const b = el.querySelector<HTMLElement>(`.room.${r} > .room-in`); if (b?.firstElementChild) el.style.setProperty(`--${r}`, `${Math.min((b.firstElementChild as HTMLElement).offsetHeight, innerHeight * (viewing ? 0.62 : 0.72))}px`); } };
     const o = new ResizeObserver(measure);
     for (const b of el.querySelectorAll(".room.top > .room-in > *, .room.bottom > .room-in > *")) o.observe(b);
     measure();
@@ -85,8 +85,6 @@ export function App() {
       const now = app.get().room;
       if ((quick || far) && e.type !== "pointercancel") app.set({ room: now === "left" ? (dx < 0 ? null : "left") : now === "right" ? (dx > 0 ? null : "right") : dx > 0 ? "left" : "right" });
       end();
-      const stop = (c: Event) => { c.stopPropagation(); c.preventDefault(); };
-      addEventListener("click", stop, { capture: true, once: true }); setTimeout(() => removeEventListener("click", stop, true), 60);
     };
     el.addEventListener("pointerdown", down); addEventListener("pointermove", move); addEventListener("pointerup", up); addEventListener("pointercancel", up);
     return () => { el.removeEventListener("pointerdown", down); removeEventListener("pointermove", move); removeEventListener("pointerup", up); removeEventListener("pointercancel", up); };
@@ -107,11 +105,12 @@ export function App() {
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
       const t = e.target as Element;
-      if (s.editing || t.closest?.("input:not([type=range]):not([type=checkbox]),textarea")) { if (e.key === "Escape" && searching) { setSearching(false); search(""); } return; }
+      if (s.editing) return;
+      if (t.closest?.("input:not([type=range]):not([type=checkbox]),textarea")) { if (e.key !== "Escape") return; (t as HTMLElement).blur(); if (searching) { setSearching(false); search(""); } else if (s.room) shut(); return; }
       const cmd = e.ctrlKey || e.metaKey;
       if (e.key === "Escape") { if (s.room) shut(); else if (viewing) return; else if (s.page) app.set({ page: null }); else if (s.chosen.size) choose([]); else if (s.query) search(""); else return; }
       else if (viewing) return;
-      else if (cmd && e.key.toLowerCase() === "a") choose(s.shown.map((i) => i.id));
+      else if (cmd && e.key.toLowerCase() === "a") choose(app.get().shown.map((i) => i.id));
       else if ((cmd && e.key.toLowerCase() === "f") || e.key === "/") setSearching(true);
       else if (e.key === "+" || e.key === "=") grid.step(-1);
       else if (e.key === "-") grid.step(1);
@@ -182,10 +181,10 @@ function Controls(p: { wide: boolean; searching: boolean; setSearching: (v: bool
   const s = useStore(app, (x: State) => x), r = useStore(readout, (x) => x);
   const input = useRef<HTMLInputElement>(null);
   const terms = parse(s.query), n = s.shown.length, dated = s.order === "newest" || s.order === "oldest";
-  useEffect(() => { if (p.searching) input.current?.focus(); }, [p.searching]);
+  useLayoutEffect(() => { if (p.searching) input.current?.focus(); }, [p.searching]);
   const pull = useRef<number | null>(null);
   const drag = { onPointerDown: (e: PointerEvent) => { pull.current = e.clientY; }, onPointerUp: (e: PointerEvent) => { if (pull.current !== null && pull.current - e.clientY > 24) p.onRoom("bottom"); pull.current = null; } };
-  if (s.chosen.size) {
+  if (s.chosen.size && !p.searching) {
     const items = chosenItems(), home = homeOf(items), fav = items.every((i) => markOf(i).fav);
     return (
       <div class="controls">

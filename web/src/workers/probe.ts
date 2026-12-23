@@ -33,7 +33,7 @@ const turnOf = (t: Tags) => { const o = Number(t.Orientation); return o >= 1 && 
 
 /** Everything the gallery wants to know about a file, without decoding the picture. */
 export async function probe(file: File, kind: Kind, ext: string): Promise<Meta> {
-  const m: Meta = { w: 0, h: 0 };
+  const m: Meta = { w: 0, h: 0, read: true };
   if (kind === "video") {
     if (["mp4", "m4v", "mov", "3gp", "3g2"].includes(ext)) {
       const v = await readMovie(blobReader(file));

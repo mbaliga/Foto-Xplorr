@@ -252,13 +252,13 @@ export function Grid(p: { onOpen: (index: number) => void; quiet: boolean; inset
   const first = l.rows[range[0]]?.top ?? 0, last = l.rows[Math.min(range[1], l.rows.length) - 1]?.bottom ?? 0;
   return (
     <div class={`grid ${s.timeline && dated && !years ? "has-timeline" : ""}`}>
-      <div class="scroller" ref={scroller} onScroll={onScroll} onKeyDown={onKeyDown} data-testid="grid" data-count={shown.length} data-rung={step.name}>
+      <div class="scroller" ref={scroller} onScroll={onScroll} onKeyDown={onKeyDown} data-testid="grid" data-count={shown.length} data-rung={step.name} data-reading={s.reading || undefined}>
         {years ? (
           <div ref={field} class="years-field" style={{ paddingTop: `${p.inset.top}px`, paddingBottom: `${p.inset.bottom + 40}px` }}>
             <Years items={shown} times={times} version={version} likes={(i) => !!s.marks.get(markKey(i))?.fav} onMonth={(i) => { jump.current = i; prefer({ rung: 2 }); }} />
           </div>
         ) : (
-          <div class={`field ${chosen.size ? "choosing" : ""}`} ref={field} style={{ height: `${l.height + p.inset.bottom}px`, width: `${width}px`, marginLeft: `${side}px` }} onPointerDown={onPointerDown} onClick={onClick} onPointerOver={onOver} onPointerLeave={() => { clearTimeout(hover.current); setMoving(null); }} onContextMenu={(e) => { if (held.current) e.preventDefault(); }}>
+          <div class={`field ${chosen.size ? "choosing" : ""}`} ref={field} style={{ height: `${l.height + p.inset.bottom}px`, width: `${width}px`, marginLeft: `${side}px` }} onFocusIn={(e) => { const i = indexAt(e); if (i >= 0) setCurrent(i); }} onPointerDown={onPointerDown} onClick={onClick} onPointerOver={onOver} onPointerLeave={() => { clearTimeout(hover.current); setMoving(null); }} onContextMenu={(e) => { if (held.current) e.preventDefault(); }}>
             {l.headings.filter((h) => h.y > first - 200 && h.y < last + 200).map((h) => (
               <h2 key={`${h.index}-${h.month}`} class={h.month ? "month-head" : "day-head"} style={{ transform: `translate(${h.x}px,${h.y}px)`, width: `${h.w}px` }}>{h.month ? monthYear(times[h.index]!) : dayLabel(times[h.index]!, now)}</h2>
             ))}

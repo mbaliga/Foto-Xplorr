@@ -81,6 +81,7 @@ test("leaving with changes asks first", async ({ page }) => {
 test("a corner of the crop can be dragged", async ({ page }) => {
   await begin(page, "wood");
   await page.getByTestId("group-crop").click();
+  await page.waitForTimeout(300);
   const box = page.getByTestId("crop"), a = (await box.boundingBox())!;
   await page.mouse.move(a.x + a.width, a.y + a.height); await page.mouse.down(); await page.mouse.move(a.x + a.width - 200, a.y + a.height - 100, { steps: 6 }); await page.mouse.up();
   const b = (await box.boundingBox())!;

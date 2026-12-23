@@ -15,7 +15,7 @@ async function snap(page: Page, name: string): Promise<void> {
 for (const [size, [width, height]] of Object.entries(SIZES)) for (const colorScheme of ["dark", "light"] as const) {
   test(`${size} ${colorScheme}`, async ({ browser }) => {
     test.setTimeout(150_000);
-    const context = await browser.newContext({ viewport: { width, height }, colorScheme, hasTouch: size !== "laptop", isMobile: size === "phone", locale: "en-GB", timezoneId: "Asia/Kolkata" });
+    const context = await browser.newContext({ viewport: { width, height }, colorScheme, hasTouch: size !== "laptop", locale: "en-GB", timezoneId: "Asia/Kolkata" });
     const page = await context.newPage(), n = (x: string) => `${size}-${colorScheme}-${x}`, wide = size === "laptop", most = (size === "phone" && colorScheme === "dark") || (wide && colorScheme === "light");
     await page.goto("http://localhost:4174/");
     await expect(page.getByTestId("welcome")).toBeVisible();
@@ -47,7 +47,7 @@ for (const [size, [width, height]] of Object.entries(SIZES)) for (const colorSch
     await page.locator(".op-back").click(); await page.getByTestId("act-rename").click(); await snap(page, n("12-rename"));
     await page.locator(".op-back").click(); await page.getByTestId("act-zip").click(); await page.getByTestId("zip-password").fill("monsoon"); if (most) await snap(page, n("13-zip"));
     await page.getByTestId("go").click(); await expect(page.getByTestId("done")).toBeVisible(); if (most) await snap(page, n("14-done"));
-    await page.keyboard.press("Escape"); await page.keyboard.press("Escape"); await page.waitForTimeout(400);
+    await page.keyboard.press("Escape"); await page.waitForTimeout(350); await page.getByTestId("clear").click(); await page.waitForTimeout(350);
     if (most) { await page.keyboard.press("/"); await page.keyboard.type("goa november"); await page.waitForTimeout(300); await snap(page, n("15-search")); await page.keyboard.press("Escape"); await page.waitForTimeout(300); }
     await page.getByTestId("grid").evaluate((e) => (e.scrollTop = 0)); await settled(page);
     await tile(page, "ridge").click(); await expect(page.getByTestId("photo")).toBeVisible(); await page.waitForTimeout(700);

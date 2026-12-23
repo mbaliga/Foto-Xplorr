@@ -102,7 +102,7 @@ test("the slideshow moves by itself and stops at a tap", async ({ page }) => {
   await settled(page);
   await tile(page, "wood").click();
   const name = () => page.getByTestId("viewer").getAttribute("aria-label");
-  await page.getByLabel("View options").click();
+  await page.getByRole("button", { name: "View options" }).click();
   await page.getByRole("radio", { name: "2", exact: true }).click();
   await page.keyboard.press("Escape");
   const first = await name();

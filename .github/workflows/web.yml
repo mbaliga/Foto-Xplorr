@@ -19,9 +19,13 @@ concurrency:
 
 jobs:
   web:
-    name: Build and test
+    name: ${{ matrix.browser }}
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [Chrome, WebKit]
     defaults:
       run:
         working-directory: web
@@ -39,9 +43,18 @@ jobs:
           command -v 7z || sudo apt-get install -y p7zip-full
           python3 -c "import PIL" || sudo apt-get install -y python3-pil
       - run: npm test
-      - name: WebKit
+      - name: Get WebKit
+        if: matrix.browser == 'WebKit'
         run: npx playwright install --with-deps webkit
-      - name: In Chrome and WebKit
+      - name: Journeys in WebKit, as on a Mac and an iPad
+        if: matrix.browser == 'WebKit'
+        run: npx playwright test --project=webkit --project=ipad
+      # The Chrome that comes with the machine.
+      - name: Journeys in Chrome, by mouse and by touch
+        if: matrix.browser == 'Chrome'
+        run: npx playwright test --project=chrome --project=phone
+      - name: Pictures
+        if: matrix.browser == 'Chrome' && !cancelled()
         env:
           PICTURES: ${{ inputs.pictures || 'all' }}
-        run: npx playwright test
+        run: npx playwright test --project=pictures

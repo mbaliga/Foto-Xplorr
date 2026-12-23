@@ -24,6 +24,8 @@ export interface Meta {
   motionAt?: number;
   /** The picture a RAW file carries: offset, length and the rotation to apply (EXIF 1 to 8). */
   preview?: [number, number, number];
+  /** Set once the file's own notes were read, not only its picture. */
+  read?: true;
   /** Average colour, 0xRRGGBB. */
   colour?: number;
 }

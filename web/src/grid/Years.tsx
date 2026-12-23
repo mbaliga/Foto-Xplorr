@@ -34,8 +34,6 @@ export function Years(p: { items: Item[]; times: number[]; version: number; onMo
   );
 }
 
-const GOLDEN = Math.PI * (3 - Math.sqrt(5));
-
 function Cell(p: { month: Month; most: number; version: number; likes: (i: Item) => boolean; onOpen: () => void }) {
   const canvas = useRef<HTMLCanvasElement>(null), box = useRef<HTMLButtonElement>(null);
   const [seen, setSeen] = useState(false);
@@ -45,7 +43,7 @@ function Cell(p: { month: Month; most: number; version: number; likes: (i: Item)
   useEffect(() => { const o = new IntersectionObserver((e) => { if (e.some((x) => x.isIntersecting)) { setSeen(true); o.disconnect(); } }, { rootMargin: "300px" }); o.observe(box.current!); return () => o.disconnect(); }, []);
   useEffect(() => { if (!seen) return; let on = true; picture(cover, "small", 0).then((u) => { if (on) setUrl(u); }, () => {}); return () => { on = false; }; }, [seen, cover]);
   // Area follows the number of photos, so a busy month looks busy.
-  const size = 0.46 + 0.54 * Math.sqrt(items.length / p.most);
+  const size = 0.56 + 0.44 * Math.sqrt(items.length / p.most);
   useEffect(() => {
     const c = canvas.current;
     if (!c || !seen) return;
@@ -53,14 +51,18 @@ function Cell(p: { month: Month; most: number; version: number; likes: (i: Item)
     c.width = c.height = Math.round(side * d);
     const g = c.getContext("2d")!;
     g.scale(d, d); g.translate(side / 2, side / 2);
-    const R = side / 2 - 2, r0 = R * 0.62, n = Math.min(items.length, 420), rings = Math.max(n, 26);
-    const grain = Math.max(1.3, Math.min(5.2, (R - r0) * 0.9 / Math.sqrt(rings / 5)));
-    for (let k = 0; k < n; k++) {
-      // Sunflower order, from the picture's rim outwards; nothing random, so a month always looks like itself.
-      const r = Math.sqrt(r0 * r0 + ((R * R - r0 * r0) * (k + 0.5)) / rings) + grain * 0.4, a = k * GOLDEN;
-      const colour = items[Math.floor((k * items.length) / n)]!.meta?.colour;
-      g.fillStyle = colour === undefined ? "rgba(140,135,150,.45)" : `#${colour.toString(16).padStart(6, "0")}`;
-      g.beginPath(); g.arc(Math.cos(a) * r, Math.sin(a) * r, grain, 0, Math.PI * 2); g.fill();
+    // Rings of grains packed round the picture, like cells round a vein. The outermost ring is spread evenly.
+    const R = side / 2 - 1, r0 = R * 0.64, n = Math.min(items.length, 420);
+    let grain = Math.min(5, (R - r0) / 2);
+    const room = (q: number) => { let sum = 0; for (let r = r0 + q * 1.15; r + q <= R; r += q * 2.1) sum += Math.floor((2 * Math.PI * r) / (q * 2.15)); return sum; };
+    while (grain > 1.1 && room(grain) < n) grain -= 0.1;
+    for (let k = 0, r = r0 + grain * 1.15; k < n; r += grain * 2.1) {
+      const most = Math.max(1, Math.floor((2 * Math.PI * r) / (grain * 2.15))), here = Math.min(most, n - k);
+      for (let j = 0; j < here; j++, k++) {
+        const a = -Math.PI / 2 + (j / Math.max(here, Math.min(most, 9))) * 2 * Math.PI, colour = items[Math.floor((k * items.length) / n)]!.meta?.colour;
+        g.fillStyle = colour === undefined ? "rgba(140,135,150,.45)" : `#${colour.toString(16).padStart(6, "0")}`;
+        g.beginPath(); g.arc(Math.cos(a) * r, Math.sin(a) * r, grain, 0, Math.PI * 2); g.fill();
+      }
     }
   }, [seen, items, p.version, size]);
   return (

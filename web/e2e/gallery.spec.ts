@@ -37,7 +37,7 @@ test("a folder of photos: by day, the right way up, with the days in order", asy
 test("rows are filled from edge to edge", async ({ page }) => {
   await open(page);
   await settled(page);
-  const right = await page.locator(".field").evaluate((f) => { const by = new Map<number, number>(), box = f.getBoundingClientRect(); for (const t of f.querySelectorAll(".tile")) { const r = t.getBoundingClientRect(); by.set(Math.round(r.top), Math.max(by.get(Math.round(r.top)) ?? 0, r.right)); } return [...by.values()].map((x) => box.right - x); });
+  const right = await page.locator(".scroller > .field").evaluate((f) => { const by = new Map<number, number>(), box = f.getBoundingClientRect(); for (const t of f.querySelectorAll(".tile")) { const r = t.getBoundingClientRect(); by.set(Math.round(r.top), Math.max(by.get(Math.round(r.top)) ?? 0, r.right)); } return [...by.values()].map((x) => box.right - x); });
   expect(right.slice(0, 3).every((x) => Math.abs(x) < 2)).toBe(true);
 });
 
@@ -223,6 +223,6 @@ test("a RAW beside its JPEG, and a photo with its short video, are one tile each
   await page.locator(".tile").first().hover();
   await expect(page.locator(".tile video")).toHaveCount(1);
   await page.locator(".tile").first().click();
-  await page.getByRole("button", { name: "Live" }).click();
+  await page.getByRole("button", { name: "Live", exact: true }).click();
   await expect(page.locator(".photo video")).toBeVisible();
 });

@@ -51,25 +51,45 @@ function squares(o: LayoutInput, out: Layout): void {
   const { width, groups, rung } = o, n = o.aspects.length;
   const cols = Math.max(1, Math.round((width + rung.gap) / (rung.size + rung.gap)));
   const side = (width - rung.gap * (cols - 1)) / cols;
+  // A month needs room for its name; short months share a line, so one with two photos doesn't leave the rest empty.
+  const need = Math.max(1, Math.ceil(116 / (side + rung.gap)));
   let y = o.top ?? 0;
   for (let i = 0; i < n; ) {
-    let end = n;
     if (groups) {
-      end = i + 1;
-      while (end < n && groups[end] === groups[i]) end++;
+      const band: [number, number, number][] = [];
+      for (let s = i, col = 0; s < n; ) {
+        let e = s + 1;
+        while (e < n && groups[e] === groups[s]) e++;
+        if (band.length && col + Math.max(need, e - s) > cols) break;
+        band.push([s, e, col]);
+        if (e - s > cols) break;
+        col += Math.max(need, e - s) + (side < 90 ? 1 : 0);
+        s = e;
+      }
       if (i) y += 10;
-      out.headings.push({ index: i, x: 0, y, w: width, month: true });
+      for (const [s, e, col] of band) { const x = col * (side + rung.gap); out.headings.push({ index: s, x, y, w: band.length > 1 ? Math.max(need, e - s) * (side + rung.gap) - 8 : width, month: true }); }
       y += MONTH_HEAD;
-    }
-    for (let s = i; s < end; s += cols) {
+      if (band.length > 1) {
+        for (const [s, e, col] of band) for (let k = s; k < e; k++) { out.x[k] = (col + k - s) * (side + rung.gap); out.y[k] = y; out.w[k] = side; out.h[k] = side; }
+        const last = band.at(-1)![1];
+        out.rows.push({ top: y, bottom: y + side, start: i, end: last });
+        y += side + rung.gap; i = last;
+        continue;
+      }
+      i = fill(i, band[0]![1]);
+    } else i = fill(i, n);
+  }
+  out.height = y;
+
+  function fill(from: number, end: number): number {
+    for (let s = from; s < end; s += cols) {
       const e = Math.min(end, s + cols);
       for (let k = s; k < e; k++) { out.x[k] = (k - s) * (side + rung.gap); out.y[k] = y; out.w[k] = side; out.h[k] = side; }
       out.rows.push({ top: y, bottom: y + side, start: s, end: e });
       y += side + rung.gap;
     }
-    i = end;
+    return end;
   }
-  out.height = y;
 }
 
 /**
