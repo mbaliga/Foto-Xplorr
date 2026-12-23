@@ -78,7 +78,7 @@ jobs:
 
   ios:
     name: Kotlin core for iOS, simulator build and tests (macOS)
-    runs-on: macos-latest
+    runs-on: macos-15          # it carries Xcode 26 too, and GitHub has more of these free than of macos-latest
     needs: swift-linux
     timeout-minutes: 75
     steps:
