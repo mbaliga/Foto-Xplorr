@@ -259,11 +259,11 @@ jobs:
           n=0
           for i in $(seq 45); do
             sleep 2
-            n=$(find "$HOME/Library/Caches/fotoz/fotoz/tiles" -name '*.jpg' 2>/dev/null | wc -l)
+            n=$({ find "$HOME/Library/Caches/fotoz/fotoz/tiles" -name '*.jpg' 2>/dev/null || true; } | wc -l)   # not there until the first one is kept
             [ "$n" -ge 10 ] && break
             kill -0 $app || { echo "Fotoz ended by itself"; exit 1; }
           done
-          [ "$n" -ge 10 ] || { echo "only $n photos were read and drawn"; exit 1; }
+          [ "$n" -ge 10 ] || { echo "only $n photos were read and drawn"; find "$HOME/Library/Caches" -path '*otoz*' | head -20; exit 1; }
           echo "started from the disk image, $n photos read and drawn"
           kill $app
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
