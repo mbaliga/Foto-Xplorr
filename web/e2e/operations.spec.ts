@@ -68,7 +68,8 @@ test("hiding the names leaves nothing to read from outside", async ({ page }) =>
   await choose(page, ["wood"]);
   await act(page, "zip");
   await page.getByTestId("zip-password").fill("x1");
-  await page.getByRole("switch", { name: "Hide the file names too" }).check({ force: true });
+  await page.getByText("Hide the file names too").click();
+  await expect(page.getByRole("switch", { name: "Hide the file names too" })).toBeChecked();
   await page.getByTestId("go").click();
   const p = await (await save(page)).path();
   expect(readFileSync(p).includes("wood")).toBe(false);

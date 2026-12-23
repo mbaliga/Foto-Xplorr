@@ -35,14 +35,14 @@ export function App() {
   useLayoutEffect(() => { document.documentElement.dataset.theme = s.theme; const dark = s.theme === "dark" || (s.theme === "system" && matchMedia("(prefers-color-scheme: dark)").matches); document.querySelector('meta[name="theme-color"]')?.setAttribute("content", viewing || dark ? "#0d0d10" : "#f7f5f9"); }, [s.theme, viewing]);
   useEffect(() => { if (s.editing) void import("../editor/Editor").then((m) => setEditor({ c: m.Editor }), trouble); }, [s.editing]);
 
-  // Back closes what is on top.
+  // Back closes what is on top. Told to the browser at once, so even a very quick Back closes the right thing.
   const layers = useRef<Record<string, () => void>>({});
   const hold = (name: string, on: boolean, shut: () => void) => { const l = layers.current; if (on && !l[name]) l[name] = layer(() => { delete l[name]; shut(); }); else if (!on && l[name]) { const f = l[name]; delete l[name]; f(); } };
-  useEffect(() => { hold("page", !!s.page, () => app.set({ page: null })); }, [!!s.page]);
-  useEffect(() => { hold("choosing", s.chosen.size > 0, () => choose([])); }, [s.chosen.size > 0]);
-  useEffect(() => { hold("viewer", viewing, () => app.set({ open: null, room: null })); }, [viewing]);
-  useEffect(() => { hold("room", !!s.room, () => app.set({ room: null })); }, [!!s.room]);
-  useEffect(() => { hold("editor", !!s.editing, () => app.set({ editing: null })); }, [!!s.editing]);
+  useLayoutEffect(() => { hold("page", !!s.page, () => app.set({ page: null })); }, [!!s.page]);
+  useLayoutEffect(() => { hold("choosing", s.chosen.size > 0, () => choose([])); }, [s.chosen.size > 0]);
+  useLayoutEffect(() => { hold("viewer", viewing, () => app.set({ open: null, room: null })); }, [viewing]);
+  useLayoutEffect(() => { hold("room", !!s.room, () => app.set({ room: null })); }, [!!s.room]);
+  useLayoutEffect(() => { hold("editor", !!s.editing, () => app.set({ editing: null })); }, [!!s.editing]);
 
   const room = (r: Room) => app.set({ room: app.get().room === r ? null : r });
   const shut = useCallback(() => app.set({ room: null }), []);

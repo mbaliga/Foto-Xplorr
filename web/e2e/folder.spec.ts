@@ -130,7 +130,7 @@ test("chosen photos are gone after a reload, unless a copy is kept", async ({ pa
   await page.getByTestId("rail-library").click();
   await page.getByRole("button", { name: "Remove this copy" }).click();
   await page.getByRole("button", { name: "Remove it" }).click();
-  await expect(page.getByTestId("welcome")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Remove it" })).toHaveCount(0);
   await page.reload();
   await expect(page.getByTestId("welcome")).toBeVisible();
 });

@@ -18,36 +18,17 @@ async function look(page: Page, name: string, run: (step: (n: string) => void) =
     console.log(`DIAG ${name}: STUCK ${await paused}`);
   }
 }
-test("switch", async ({ page }) => {
-  await open(page, undefined, base); await settled(page);
-  await look(page, "switch", async (step) => {
-    await tile(page, "wood").hover(); await tile(page, "wood").locator("[data-pick]").click();
-    await page.getByTestId("more").click(); await page.getByTestId("act-zip").click(); await page.getByTestId("zip-password").fill("x1");
-    step("press");
-    const where = () => page.evaluate(() => { const i = document.querySelector("[role=switch]")! as HTMLInputElement, r = i.getBoundingClientRect(); return `${r.x},${r.y} ${r.width}x${r.height} on ${i.checked} count ${document.querySelectorAll("[role=switch]").length} hit ${document.elementFromPoint(r.x, r.y)?.outerHTML.slice(0, 80)}`; });
-    console.log("DIAG where", await where());
-    await page.getByRole("switch", { name: "Hide the file names too" }).check({ force: true, timeout: 6000 }).catch((e) => console.log("DIAG check failed", String(e).slice(0, 700)));
-    console.log("DIAG where", await where());
-    console.log("DIAG named", await page.getByRole("switch", { name: "Hide the file names too" }).count(), await page.getByRole("switch").evaluateAll((l) => l.map((e) => e.closest("label")?.textContent)));
-    step("pressed"); await page.waitForTimeout(500);
-  });
-});
-test("viewer", async ({ browser }) => {
+test("aside", async ({ browser }) => {
   const page = await (await browser.newContext({ viewport: { width: 412, height: 839 }, hasTouch: true, isMobile: true, deviceScaleFactor: 2.6 })).newPage();
   await open(page, undefined, base); await settled(page);
   const c = await page.context().newCDPSession(page);
   const send = (type: "touchStart" | "touchMove" | "touchEnd", p: [number, number][]) => c.send("Input.dispatchTouchEvent", { type, touchPoints: p.map(([x, y], id) => ({ x, y, id })) });
   const drag = async (a: [number, number], b: [number, number]) => { await send("touchStart", [a]); for (let i = 1; i <= 8; i++) { await send("touchMove", [[a[0] + ((b[0] - a[0]) * i) / 8, a[1] + ((b[1] - a[1]) * i) / 8]]); await page.waitForTimeout(16); } await send("touchEnd", []); };
   const room = async (n: string) => console.log(`DIAG viewer: ${n} ${await page.evaluate(() => { const w = window as unknown as { log?: string[] }; if (!w.log) { w.log = []; for (const t of ["pointerdown", "pointerup", "pointercancel", "popstate"]) addEventListener(t, (e) => w.log!.push(`${t}:${(e as PointerEvent).pointerId ?? ""}`), true); } const s = document.querySelector(".shell")!, r = s.querySelector(".card")!.getBoundingClientRect(); return `${s.getAttribute("data-room")} ${s.getAttribute("style")} card ${r.top}-${r.bottom} at ${document.elementFromPoint(200, 460)?.className} ${w.log.splice(0).join(",")}`; })}`);
-  await look(page, "viewer", async (step) => {
-    await tile(page, "ridge").tap(); await page.waitForTimeout(700); await room("open");
-    await drag([330, 400], [60, 405]); await page.waitForTimeout(500); await room("next"); step((await page.getByTestId("viewer").getAttribute("aria-label")) ?? "");
-    const pinch = async (a: number, b: number) => { const at = (g: number): [number, number][] => [[200 - g / 2, 400], [200 + g / 2, 400]]; await send("touchStart", at(a)); for (let i = 1; i <= 10; i++) { await send("touchMove", at(a + ((b - a) * i) / 10)); await page.waitForTimeout(20); } await send("touchEnd", []); };
-    const ph = async () => console.log("DIAG viewer photo", await page.evaluate(() => (document.querySelector(".slide.here .photo") as HTMLElement)?.style.cssText));
-    await pinch(80, 300); await page.waitForTimeout(350); await room("pinched"); await ph();
-    await pinch(300, 40); await page.waitForTimeout(350); await room("back out"); await ph();
-    await drag([200, 300], [205, 480]); await page.waitForTimeout(600); await room("down");
-    await page.goBack(); await page.waitForTimeout(450); await room("back"); await ph();
-    await drag([200, 460], [205, 260]); await page.waitForTimeout(600); await room("up");
+  await look(page, "aside", async (step) => {
+    const what = async (n: string) => console.log(`DIAG ${n} ${await page.evaluate(() => { const w = window as unknown as { log?: string[] }; if (!w.log) { w.log = []; for (const t of ["pointerdown", "pointerup", "pointercancel", "click", "touchstart"]) addEventListener(t, (e) => w.log!.push(`${t}:${(e.target as Element)?.className}@${(e as PointerEvent).clientX}`), true); } const r = document.querySelector(".card")!.getBoundingClientRect(); return `${document.querySelector(".shell")!.getAttribute("data-room")} card ${r.left}-${r.right} at20 ${document.elementFromPoint(20, 300)?.className} at50 ${document.elementFromPoint(50, 300)?.className} vv ${visualViewport!.scale} ${innerWidth} ${w.log.splice(0).join(",")}`; })}`);
+    await what("home"); await drag([360, 420], [70, 425]); step("dragged"); await what("now"); await page.waitForTimeout(500); await what("later");
+    await page.touchscreen.tap(20, 300); await page.waitForTimeout(500); await what("tapped 20");
+    await page.touchscreen.tap(50, 300); await page.waitForTimeout(500); await what("tapped 50");
   });
 });
