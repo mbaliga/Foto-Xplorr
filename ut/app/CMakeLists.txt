@@ -28,6 +28,14 @@ if(FOTOZ_QT_MAJOR)
 else()
     find_package(QT NAMES Qt6 Qt5 REQUIRED COMPONENTS Core)
 endif()
+if(APPLE)
+    # Qt 6.8 has every program link Apple's old AGL as well, which nothing here uses and Xcode 26 no longer has. Qt takes
+    # this target as it finds it.
+    if(NOT TARGET WrapOpenGL::WrapOpenGL)
+        add_library(WrapOpenGL::WrapOpenGL INTERFACE IMPORTED)
+        target_link_libraries(WrapOpenGL::WrapOpenGL INTERFACE "-framework OpenGL")
+    endif()
+endif()
 find_package(Qt${QT_VERSION_MAJOR} REQUIRED COMPONENTS Core Gui Qml Quick QuickControls2)
 
 add_library(fotozshell STATIC src/CoreApi.cpp src/Models.cpp src/LibraryController.cpp src/PhotoImageProvider.cpp src/SystemActions.cpp)

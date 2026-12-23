@@ -218,11 +218,13 @@ private slots:
         QTRY_COMPARE_WITH_TIMEOUT(done.count(), 1, 60000);
         QTRY_VERIFY(!lib.syncing());
         QCOMPARE(lib.assets()->rowCount(), 1);
+        QVERIFY(!lib.message().isEmpty());                               // a folder someone added says how many it has
         QCOMPARE(lib.watchedFolders(), 2);                               // Pics, Pics/a
         QVERIFY(img.save(pics + "/a/two.png"));
         QVERIFY(img.save(pics + "/a/three.png"));
         QTRY_COMPARE_WITH_TIMEOUT(done.count(), 2, 30000);               // one rescan for the burst
         QTRY_VERIFY(!lib.syncing());
+        QCOMPARE(lib.message(), QString());                              // nobody asked for this one, so nothing is said
         lib.showTimeline();
         QCOMPARE(lib.assets()->rowCount(), 3);
         QVERIFY(QDir().mkpath(pics + "/b"));                             // new folder: noticed, then watched

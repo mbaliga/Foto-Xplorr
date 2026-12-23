@@ -288,8 +288,9 @@ void LibraryController::onSyncDone(const QString &path, int status, const QStrin
             m_sources.append(path);
             saveSources();
         }
-        if (!m_quiet) setMessage(full ? tr("%1 photos and videos in %2").arg(QLocale().toString(seen), QFileInfo(path).fileName())
-                        : tr("%1 photos and videos in %2. Some folders inside it couldn't be read.").arg(QLocale().toString(seen), QFileInfo(path).fileName()));
+        if (!m_quiet)
+            setMessage(full ? tr("%1 photos and videos in %2").arg(QLocale().toString(seen), QFileInfo(path).fileName())
+                            : tr("%1 photos and videos in %2. Some folders inside it couldn't be read.").arg(QLocale().toString(seen), QFileInfo(path).fileName()));
     } else {
         setMessage(tr("Reading %1 failed. Is it still there?").arg(QFileInfo(path).fileName()));
     }

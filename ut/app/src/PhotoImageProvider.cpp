@@ -140,23 +140,24 @@ QImage PhotoReader::square(const QImage &image, int side)
     if (image.isNull()) return {};
     const int edge = std::min(image.width(), image.height());
     const QRect middle((image.width() - edge) / 2, (image.height() - edge) / 2, edge, edge);
-    const QImage small = image.copy(middle).scaled(side, side, Qt::IgnoreAspectRatio, Qt::SmoothTransformation);
-    if (!small.hasAlphaChannel()) return small.convertToFormat(QImage::Format_RGB32);
-    QImage out(small.size(), QImage::Format_RGB32);   // see-through pictures sit on the same dark ground as in the app
+    // Not "small": Windows has a macro of that name.
+    const QImage shrunk = image.copy(middle).scaled(side, side, Qt::IgnoreAspectRatio, Qt::SmoothTransformation);
+    if (!shrunk.hasAlphaChannel()) return shrunk.convertToFormat(QImage::Format_RGB32);
+    QImage out(shrunk.size(), QImage::Format_RGB32);   // see-through pictures sit on the same dark ground as in the app
     out.fill(QColor(0x25, 0x24, 0x2b));
-    QPainter(&out).drawImage(0, 0, small);
+    QPainter(&out).drawImage(0, 0, shrunk);
     return out;
 }
 
 bool PhotoReader::keepTile(const QString &path, const QString &revision, const QImage &frame) const
 {
-    const QImage small = square(frame, kTileSide);
-    if (small.isNull()) return false;
+    const QImage shrunk = square(frame, kTileSide);
+    if (shrunk.isNull()) return false;
     const QString file = tileFile(path, revision);
     QDir().mkpath(QFileInfo(file).path());
     // Written beside and renamed, so a second reader never sees half a file.
-    const QString part = file + QStringLiteral(".%1.part").arg(static_cast<qulonglong>(reinterpret_cast<quintptr>(&small)), 0, 16);
-    if (!small.save(part, "JPG", 86)) return false;
+    const QString part = file + QStringLiteral(".%1.part").arg(static_cast<qulonglong>(reinterpret_cast<quintptr>(&shrunk)), 0, 16);
+    if (!shrunk.save(part, "JPG", 86)) return false;
     if (QFile::rename(part, file)) return true;
     QFile::remove(part);
     return QFile::exists(file);

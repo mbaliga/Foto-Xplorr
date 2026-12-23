@@ -95,30 +95,6 @@ jobs:
           export FOTOZ_JAVA_HOME="$JAVA_HOME" FOTOZ_CORE_JARS="$PWD/ut/bridge/build/jvm-core"
           FOTOZ_ONSCREEN=1 FOTOZ_VIDEO="$RUNNER_TEMP/demo/clip.mp4" QT_QPA_PLATFORM=xcb LIBGL_ALWAYS_SOFTWARE=1 \
             xvfb-run -a -s '-screen 0 1400x1000x24' ./build/qt6/tst_realcore aVideoPlaysAndGetsATile
-      - name: Pictures of it (temporary)
-        if: always()
-        run: |
-          pulseaudio --start --exit-idle-time=-1 || true; pactl load-module module-null-sink || true
-          export FOTOZ_ONSCREEN=1 QT_QPA_PLATFORM=xcb LIBGL_ALWAYS_SOFTWARE=1
-          export FOTOZ_JAVA_HOME="$JAVA_HOME" FOTOZ_CORE_JARS="$PWD/ut/bridge/build/jvm-core"
-          python3 desktop/scripts/demo-photos.py /tmp/demo 60
-          for mode in desk phone; do
-            mkdir -p /tmp/$mode && cp -r /tmp/demo /tmp/$mode-photos
-            [ $mode = phone ] && export FOTOZ_SHOTS_PHONE=1
-            FOTOZ_SHOTS=/tmp/$mode-photos FOTOZ_SHOTS_OUT=/tmp/$mode xvfb-run -a -s '-screen 0 1400x1000x24' ./build/qt6/tst_realcore pictures || true
-          done
-          python3 - <<'PY'
-          import base64, glob, io
-          from PIL import Image
-          for p in sorted(glob.glob('/tmp/desk/*.png') + glob.glob('/tmp/phone/*.png')):
-              im = Image.open(p).convert('RGB'); im.thumbnail((1000, 900))
-              for q in (72, 55, 40, 25):
-                  b = io.BytesIO(); im.save(b, 'JPEG', quality=q)
-                  if b.tell() < 60000: break
-              print('SHOT-BEGIN', p); t = base64.b64encode(b.getvalue()).decode()
-              for i in range(0, len(t), 4000): print(t[i:i + 4000])
-              print('SHOT-END')
-          PY
 
   windows:
     name: Windows (Qt 6, unsigned installer and zip)
