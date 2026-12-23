@@ -137,7 +137,7 @@ private slots:
     void onDirChanged(const QString &dir);
     void onWatchTimer();
 private:
-    void runSync(const QStringList &paths);
+    void runSync(const QStringList &paths, bool quiet = false);   // quiet: nobody asked, so only a failure is worth a word
     void setMessage(const QString &m) { if (m != m_message) { m_message = m; emit messageChanged(); } }
     void show(const QString &album, const QString &folderKey, const QString &title);
     void reloadCurrent();
@@ -162,7 +162,7 @@ private:
     QSet<qint64> m_selected;
     int m_selectionRevision = 0, m_anchor = -1;
     QVariantList m_lastTrashed;
-    bool m_movedDuringSync = false;
+    bool m_movedDuringSync = false, m_quiet = false;
     std::function<bool(const QString &, const QString &, const QImage &)> m_keepTile;
     bool m_desktop = false, m_watching = false;
     QFileSystemWatcher m_watcher;

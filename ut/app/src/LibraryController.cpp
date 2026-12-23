@@ -119,7 +119,7 @@ void LibraryController::onWatchTimer()
             if (d == src || d.startsWith(src + QLatin1Char('/'))) { hit << src; break; }
     m_dirtyDirs.clear();
     if (hit.isEmpty()) return;
-    runSync(hit);
+    runSync(hit, true);
 }
 
 LibraryController::~LibraryController()
@@ -157,7 +157,7 @@ bool LibraryController::start(const QString &corePath, const QString &dbPath)
     showTimeline();
     rebuildWatches();
     // Desktop: catch up on changes made while the app was closed (reads only folders the user added).
-    if (m_desktop && m_watching && !m_sources.isEmpty()) QTimer::singleShot(0, this, &LibraryController::rescanAll);
+    if (m_desktop && m_watching && !m_sources.isEmpty()) QTimer::singleShot(0, this, [this] { if (!m_syncing) runSync(m_sources, true); });
     return true;
 }
 
@@ -237,12 +237,13 @@ void LibraryController::rescanAll()
     runSync(m_sources);
 }
 
-void LibraryController::runSync(const QStringList &paths)
+void LibraryController::runSync(const QStringList &paths, bool quiet)
 {
     waitForSync();
     delete m_worker;
     m_worker = new Worker;
     m_syncing = true;
+    m_quiet = quiet;
     m_movedDuringSync = false;
     emit syncingChanged();
     m_peek.start();
@@ -287,7 +288,7 @@ void LibraryController::onSyncDone(const QString &path, int status, const QStrin
             m_sources.append(path);
             saveSources();
         }
-        setMessage(full ? tr("%1 photos and videos in %2").arg(QLocale().toString(seen), QFileInfo(path).fileName())
+        if (!m_quiet) setMessage(full ? tr("%1 photos and videos in %2").arg(QLocale().toString(seen), QFileInfo(path).fileName())
                         : tr("%1 photos and videos in %2. Some folders inside it couldn't be read.").arg(QLocale().toString(seen), QFileInfo(path).fileName()));
     } else {
         setMessage(tr("Reading %1 failed. Is it still there?").arg(QFileInfo(path).fileName()));
@@ -309,7 +310,7 @@ void LibraryController::onBatchDone()
         runSync(next);
     } else if (m_movedDuringSync && !m_sources.isEmpty()) {
         // A photo moved to or from the trash while its folder was being read may have been seen in both places.
-        runSync(m_sources);
+        runSync(m_sources, true);
     }
 }
 
