@@ -1,6 +1,6 @@
 import { join } from "node:path";
 import { expect, test } from "@playwright/test";
-import { all, FIXTURES, open, PICTURES, SAMPLES, settled, shownCount, tile, watch } from "./helpers";
+import { all, dropMany, FIXTURES, open, PICTURES, SAMPLES, settled, shownCount, tile, watch } from "./helpers";
 
 test("the pickers don't narrow what can be chosen, and nothing leaves the browser", async ({ page }) => {
   const away = watch(page);
@@ -96,15 +96,7 @@ test("ten thousand photos stay quick", async ({ page }) => {
   test.setTimeout(120_000);
   await page.goto("./");
   await expect(page.getByTestId("welcome")).toBeVisible();
-  const { readFileSync } = await import("node:fs");
-  const base = ["dahlia.jpg", "Goa/sunset.jpg", "daisy.jpg", "Hills/ridge.jpg"].map((f) => readFileSync(join(PICTURES, f)).toString("base64"));
-  await page.evaluate(async (list) => {
-    // The camera's facts are cut off, so the dates come from the names, as with photos sent through a chat app.
-    const bodies = list.map((b) => { const u = Uint8Array.from(atob(b), (c) => c.charCodeAt(0)); let p = 2; while (u[p + 1] === 0xe1 || u[p + 1] === 0xe0) p += 2 + ((u[p + 2]! << 8) | u[p + 3]!); return new Blob([u.slice(0, 2), u.slice(p)], { type: "image/jpeg" }); });
-    const d = new DataTransfer(), two = (n: number) => String(n).padStart(2, "0");
-    for (let i = 0; i < 10000; i++) { const t = new Date(2026, 11, 20, 12, 0, -i * 5400); d.items.add(new File([bodies[i % 4]!, String(i)], `IMG_${t.getFullYear()}${two(t.getMonth() + 1)}${two(t.getDate())}_${two(t.getHours())}${two(t.getMinutes())}${two(t.getSeconds())}.jpg`, { type: "image/jpeg" })); }
-    window.dispatchEvent(new DragEvent("drop", { dataTransfer: d, bubbles: true, cancelable: true }));
-  }, base);
+  await dropMany(page, 10000);
   await expect.poll(() => shownCount(page), { timeout: 30_000 }).toBe(10000);
   const began = Date.now();
   await settled(page, 60_000);

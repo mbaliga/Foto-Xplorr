@@ -28,6 +28,7 @@ export function App() {
   const card = useRef<HTMLElement>(null), shell = useRef<HTMLDivElement>(null);
   const files = useRef<HTMLInputElement>(null), dir = useRef<HTMLInputElement>(null);
   const [over, setOver] = useState(false);
+  const tapped = useRef<{ x: number; y: number } | null>(null); // Chrome drops the click of a tap soon after a flick, so closing listens to the finger itself
   const viewing = s.open !== null && !!s.shown[s.open];
   const empty = s.ready && !s.files.length && !s.page;
 
@@ -148,7 +149,7 @@ export function App() {
           {!empty && !viewing && !s.page && <Controls wide={wide} searching={searching} setSearching={setSearching} onRoom={room} />}
           {viewing && <Viewer onClose={() => app.set({ open: null, room: null })} onRoom={room} />}
         </div>
-        {s.room && !viewing && <button type="button" class="shut" aria-label="Back to the photos" onClick={shut} data-testid="shut" />}
+        {s.room && !viewing && <button type="button" class="shut" aria-label="Back to the photos" onClick={shut} data-testid="shut" onTouchStart={(e) => { tapped.current = e.touches.length === 1 ? { x: e.touches[0]!.clientX, y: e.touches[0]!.clientY } : null; }} onTouchEnd={(e) => { const a = tapped.current, b = e.changedTouches[0]; if (a && b && e.cancelable && Math.hypot(a.x - b.clientX, a.y - b.clientY) < 10) { e.preventDefault(); shut(); } }} />}
         {s.busy && <div class="shade" role="status"><span>{s.busy.label}</span><i><b style={{ width: s.busy.total ? `${(s.busy.done / s.busy.total) * 100}%` : "30%" }} class={s.busy.total ? "" : "unknown"} /></i><span>{s.busy.total ? (s.busy.total === 100 && /Zip|Lock/.test(s.busy.label) ? `${s.busy.done}%` : `${s.busy.done.toLocaleString()} of ${s.busy.total.toLocaleString()}`) : s.busy.done ? s.busy.done.toLocaleString() : ""}</span>{s.busy.stop && <button type="button" onClick={s.busy.stop}>Stop</button>}</div>}
       </main>
 

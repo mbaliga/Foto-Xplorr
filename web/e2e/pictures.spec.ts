@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { open, settled, tile } from "./helpers";
+import { dropMany, open, settled, tile } from "./helpers";
 
 /** Prints screenshots into the log, small enough to be read from there, when PICTURES is set. For looking, not for passing. */
 test.skip(!process.env.PICTURES, "only when asked for");
@@ -71,3 +71,16 @@ for (const [size, [width, height]] of Object.entries(SIZES)) for (const colorSch
     await context.close();
   });
 }
+
+for (const size of ["phone", "laptop"] as const) test(`${size} with ten thousand`, async ({ browser }) => {
+  test.setTimeout(150_000);
+  const [width, height] = SIZES[size], page = await (await browser.newContext({ viewport: { width, height }, colorScheme: "dark", hasTouch: size === "phone", timezoneId: "Asia/Kolkata" })).newPage();
+  await page.goto("http://localhost:4174/");
+  await expect(page.getByTestId("welcome")).toBeVisible();
+  await dropMany(page, 10000);
+  await settled(page, 90_000);
+  await snap(page, `${size}-many-grid`);
+  for (let i = 0; i < 3; i++) { await page.keyboard.press("-"); await page.waitForTimeout(350); }
+  await settled(page); await snap(page, `${size}-many-stamps`);
+  await page.keyboard.press("-"); await page.waitForTimeout(1500); await snap(page, `${size}-many-years`);
+});

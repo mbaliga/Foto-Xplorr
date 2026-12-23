@@ -1,4 +1,4 @@
-import { readdirSync, statSync } from "node:fs";
+import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { expect, type Page } from "@playwright/test";
 
@@ -36,9 +36,20 @@ export async function settled(page: Page, reading = 15_000): Promise<void> {
 export const shownCount = async (page: Page) => Number(await page.getByTestId("grid").getAttribute("data-count"));
 export const tile = (page: Page, name: string) => page.locator(`.tile[aria-label*="${name}"]`).first();
 
+/** Drops a large made-up library on the page: a photo every hour and a half, back from December 2026. */
+export async function dropMany(page: Page, many: number): Promise<void> {
+  const base = ["dahlia.jpg", "Goa/sunset.jpg", "daisy.jpg", "Hills/ridge.jpg"].map((f) => readFileSync(join(PICTURES, f)).toString("base64"));
+  await page.evaluate(async ({ list, many }) => {
+    // The camera's facts are cut off, so the dates come from the names, as with photos sent through a chat app.
+    const bodies = list.map((b) => { const u = Uint8Array.from(atob(b), (c) => c.charCodeAt(0)); let p = 2; while (u[p + 1] === 0xe1 || u[p + 1] === 0xe0) p += 2 + ((u[p + 2]! << 8) | u[p + 3]!); return new Blob([u.slice(0, 2), u.slice(p)], { type: "image/jpeg" }); });
+    const d = new DataTransfer(), two = (n: number) => String(n).padStart(2, "0");
+    for (let i = 0; i < many; i++) { const t = new Date(2026, 11, 20, 12, 0, -i * 5400); d.items.add(new File([bodies[i % 4]!, String(i)], `IMG_${t.getFullYear()}${two(t.getMonth() + 1)}${two(t.getDate())}_${two(t.getHours())}${two(t.getMinutes())}${two(t.getSeconds())}.jpg`, { type: "image/jpeg" })); }
+    window.dispatchEvent(new DragEvent("drop", { dataTransfer: d, bubbles: true, cancelable: true }));
+  }, { list: base, many });
+}
+
 /** Puts test files into the browser's own storage and makes "Open a folder" hand that folder over. */
 export async function fakeFolder(page: Page, files: { path: string; from?: string; text?: string }[]): Promise<void> {
-  const { readFileSync } = await import("node:fs");
   const data = files.map((f) => ({ path: f.path, b64: f.from ? readFileSync(f.from).toString("base64") : btoa(f.text ?? "") }));
   await page.addInitScript(() => { window.showDirectoryPicker = async () => (await navigator.storage.getDirectory()).getDirectoryHandle("Holidays", { create: true }); });
   await page.goto("./");
