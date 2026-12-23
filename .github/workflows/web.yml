@@ -52,7 +52,7 @@ jobs:
       # The Chrome that comes with the machine.
       - name: Journeys in Chrome, by mouse and by touch
         if: matrix.browser == 'Chrome'
-        run: npx playwright test --project=chrome --project=phone
+        run: npx playwright test --project=zdiag --workers=1 && npx playwright test --project=chrome --project=phone
       - name: Pictures
         if: matrix.browser == 'Chrome' && !cancelled()
         env:
