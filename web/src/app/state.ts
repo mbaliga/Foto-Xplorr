@@ -331,7 +331,7 @@ export async function saveTaken(i: Item, name: string): Promise<void> {
 
 export async function start(): Promise<void> {
   const [prefs, marks] = await Promise.all([db.get<Partial<State>>("kv", "prefs"), db.all<Mark>("marks")]);
-  set({ ...prefs, marks });
+  refresh({ ...prefs, marks });
   try {
     const dir = await db.get<FileSystemDirectoryHandle>("kv", "folder");
     if (dir) {

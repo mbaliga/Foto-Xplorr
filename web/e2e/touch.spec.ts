@@ -32,6 +32,7 @@ test("drag the photos aside for the albums, and back; and for the view options",
   await page.waitForTimeout(400);
   await f.drag([360, 420], [70, 425]);
   await expect.poll(room).toBe("right");
+  await page.waitForTimeout(400); // a tap right after a drag only stops the drag
   await page.touchscreen.tap(20, 300); // what still shows of the photos
   await expect.poll(room).toBe("home");
 });
@@ -61,9 +62,11 @@ test("in the viewer: swipe on, pinch closer, pull down for details, up for actio
   await page.waitForTimeout(350);
   await f.drag([200, 300], [205, 480]);
   await expect.poll(room).toBe("top");
+  await page.waitForTimeout(400); // nobody is quicker, and Chrome hears of a new step back a moment later than the page
   await page.goBack();
   await expect.poll(room).toBe("home");
   await page.waitForTimeout(400);
+  await expect(page.getByTestId("viewer")).toBeVisible();
   await expect(page.getByTestId("photo-info")).not.toBeInViewport();
   await f.drag([200, 460], [205, 260]);
   await expect.poll(room).toBe("bottom");

@@ -21,6 +21,7 @@ async function run<T>(n: Name, mode: IDBTransactionMode, use: (s: IDBObjectStore
   return new Promise((done, fail) => {
     const t = db.transaction(n, mode);
     const r = use(t.objectStore(n));
+    if (mode === "readwrite") t.commit?.(); // sooner on the disk, should the page close now
     t.oncomplete = () => done(r ? r.result : undefined);
     t.onerror = t.onabort = () => fail(t.error ?? new Error("storage"));
   });
@@ -33,8 +34,10 @@ export const db = {
   async all<T>(n: Name): Promise<Map<string, T>> {
     const out = new Map(memory.get(n) as Map<string, T>);
     try {
-      const keys = await run(n, "readonly", (s) => s.getAllKeys()), values = await run(n, "readonly", (s) => s.getAll());
-      keys?.forEach((k, i) => out.set(String(k), values![i] as T));
+      // Both in one go: something written between two would pair every later key with its neighbour's value.
+      let keys: IDBRequest<IDBValidKey[]> | undefined;
+      const values = await run(n, "readonly", (s) => { keys = s.getAllKeys(); return s.getAll(); });
+      keys?.result.forEach((k, i) => out.set(String(k), values![i] as T));
     } catch { /* what memory holds */ }
     return out;
   },

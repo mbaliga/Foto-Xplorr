@@ -168,6 +168,7 @@ test("albums, favourites and tags, which are still there after a reload", async 
   await page.getByTestId("new-tag").fill("garden");
   await page.getByTestId("new-tag").press("Enter");
   await expect(page.getByRole("button", { name: "#garden", exact: true })).toHaveAttribute("aria-pressed", "true");
+  await expect.poll(() => page.evaluate(() => new Promise<string>((done) => { const o = indexedDB.open("fotoz"); o.onsuccess = () => { const r = o.result.transaction("marks").objectStore("marks").getAll(); r.onsuccess = () => { o.result.close(); done(JSON.stringify(r.result)); }; }; }))).toContain("garden");
   await page.reload();
   await page.getByTestId("folder-input").setInputFiles(PICTURES);
   await expect(page.locator('[data-album="tag:garden"]')).toBeVisible();
