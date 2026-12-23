@@ -1,0 +1,32 @@
+{
+  "name": "fotoz-online",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "license": "SEE LICENSE IN ../LICENSE",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build && tsx scripts/build-sw.ts && tsx scripts/size-check.ts",
+    "preview": "vite preview --port 4174 --strictPort",
+    "test": "vitest run",
+    "test:e2e": "playwright test",
+    "icons": "tsx scripts/make-icons.ts",
+    "fonts": "tsx scripts/make-fonts.ts",
+    "licences": "tsx scripts/make-licences.ts"
+  },
+  "dependencies": {
+    "exifr": "^7.1.3",
+    "libheif-js": "^1.23.5",
+    "preact": "^11.2.0"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.63.0",
+    "@types/pngjs": "^6.0.5",
+    "pdf-lib": "^1.17.1",
+    "pngjs": "^7.0.0",
+    "tsx": "^4.23.15",
+    "typescript": "^7.0.2",
+    "vite": "^8.3.8",
+    "vitest": "^5.1.0"
+  }
+}
