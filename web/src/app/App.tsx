@@ -215,7 +215,7 @@ function Controls(p: { wide: boolean; searching: boolean; setSearching: (v: bool
       ) : (
         <div class="pill" {...drag}>
           <button type="button" class="pill-text" onClick={() => p.onRoom("top")} data-testid="readout">
-            {n ? <><b>{r.time !== null && rung < LAST_RUNG ? (innerWidth < 480 ? shortMonthYear : monthYear)(r.time) : albumName(s)}</b><span>{rung < LAST_RUNG && p.wide ? `${(r.index + 1).toLocaleString()} of ` : ""}{n.toLocaleString()}</span></> : <b>{albumName(s)}</b>}
+            {n ? <><b>{r.time !== null && rung < LAST_RUNG ? (innerWidth < 480 ? shortMonthYear : monthYear)(r.time) : albumName(s)}</b>{(n < 10000 || innerWidth >= 480 || rung === LAST_RUNG) && <span>{rung < LAST_RUNG && p.wide ? `${(r.index + 1).toLocaleString()} of ` : ""}{n.toLocaleString()}</span>}</> : <b>{albumName(s)}</b>}
           </button>
           {p.wide && <><IconButton icon="minus" label="Smaller" onClick={() => grid.step(1)} disabled={rung >= top} /><input class="ladder" type="range" min={0} max={top} value={top - rung} aria-label="Zoom" aria-valuetext={RUNG_NAMES[rung]} onInput={(e) => prefer({ rung: top - +e.currentTarget.value })} style={{ "--a": "0%", "--b": `${((top - rung) / top) * 100}%` }} data-testid="ladder" /><IconButton icon="plus" label="Larger" onClick={() => grid.step(-1)} disabled={rung <= 0} /></>}
           <IconButton icon="settings" label="View options" onClick={() => p.onRoom("right")} testid="open-view" />

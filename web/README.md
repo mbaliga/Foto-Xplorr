@@ -13,6 +13,8 @@ npm test           # unit tests
 npm run test:e2e   # Chrome and WebKit against dist/ (first: npx playwright install webkit)
 ```
 
+Checks run on GitHub only when something in `web/` changes. When a browser journey fails there, screenshots are printed in the log (`PICTURE name`, then base64); to print them at any time, set `PICTURES=all` for `npx playwright test --project=pictures`.
+
 Node 22 or newer. The browser tests use the Chrome that is on the machine. Two unit tests lean on tools from outside when they are there: 7-Zip opens the locked zips, and Pillow reads the photo details back.
 
 ## Put it online

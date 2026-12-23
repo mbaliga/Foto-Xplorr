@@ -53,8 +53,9 @@ jobs:
       - name: Journeys in Chrome, by mouse and by touch
         if: matrix.browser == 'Chrome'
         run: npx playwright test --project=chrome --project=phone
+      # Screenshots go into the log only when a journey failed, or when asked for by hand.
       - name: Pictures
-        if: matrix.browser == 'Chrome' && !cancelled()
+        if: matrix.browser == 'Chrome' && !cancelled() && (failure() || inputs.pictures != '')
         env:
           PICTURES: ${{ inputs.pictures || 'all' }}
         run: npx playwright test --project=pictures
