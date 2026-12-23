@@ -60,6 +60,7 @@ public struct ParsedQuery: Equatable, Sendable {
 public struct SearchResult: Equatable, Sendable {
     public let showsEverything: Bool
     public let ids: [String]
+    public init(showsEverything: Bool, ids: [String]) { self.showsEverything = showsEverything; self.ids = ids }
 }
 
 public struct FormatInfo: Equatable, Sendable {

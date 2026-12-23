@@ -162,12 +162,17 @@ jobs:
           $setup = (Get-Item dist\*-setup.exe).FullName
           Start-Process -Wait $setup /S
           $exe = "$env:LOCALAPPDATA\Programs\Fotoz\Fotoz.exe"
-          $env:QT_QUICK_BACKEND = 'software'
-          $app = Start-Process -PassThru $exe "`"$env:RUNNER_TEMP\Fotos für Zoë`""
+          $env:QT_QUICK_BACKEND = 'software'; $env:QT_FORCE_STDERR_LOGGING = '1'
+          $said = "$env:RUNNER_TEMP\fotoz-out.txt", "$env:RUNNER_TEMP\fotoz-err.txt"
+          $app = Start-Process -PassThru -RedirectStandardOutput $said[0] -RedirectStandardError $said[1] $exe "`"$env:RUNNER_TEMP\Fotos für Zoë`""
           $tiles = "$env:LOCALAPPDATA\fotoz\fotoz\cache\tiles"
           $n = 0
           foreach ($i in 1..45) { Start-Sleep 2; $n = @(Get-ChildItem $tiles -Recurse -Filter *.jpg -ErrorAction SilentlyContinue).Count; if ($n -ge 10 -or $app.HasExited) { break } }
-          if ($app.HasExited) { throw "Fotoz ended by itself with $($app.ExitCode)" }
+          Get-Content $said
+          if ($app.HasExited) {
+            Get-Content hs_err_pid*.log -TotalCount 120 -ErrorAction SilentlyContinue   # what the core's runtime leaves behind after a crash anywhere in Fotoz
+            throw "Fotoz ended by itself with $($app.ExitCode)"
+          }
           if ($n -lt 10) { throw "only $n photos were read and drawn" }
           "installed, started, $n photos read and drawn"
           Stop-Process $app; $app.WaitForExit()

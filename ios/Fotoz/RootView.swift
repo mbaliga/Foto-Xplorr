@@ -89,6 +89,7 @@ private struct LibraryScreen: View {
                         .textInputAutocapitalization(.never).autocorrectionDisabled()
                         .submitLabel(.search)
                         .focused($typing)
+                        .onAppear { typing = store.query.isEmpty }     // the field can't take the keyboard before it is there
                         .padding(.leading, wide ? 0 : 6)
                         .accessibilityIdentifier("searchField")
                     GlyphButton("xmark", "Clear search") { store.query = ""; searching = false; typing = false }
@@ -96,7 +97,7 @@ private struct LibraryScreen: View {
                     Text(title).words(24, medium: true).lineLimit(1).padding(.leading, wide ? 0 : 4)
                         .accessibilityAddTraits(.isHeader).accessibilityIdentifier("title")
                     Spacer(minLength: 8)
-                    GlyphButton("magnifyingglass", "Search") { searching = true; typing = true }
+                    GlyphButton("magnifyingglass", "Search") { searching = true }
                         .keyboardShortcut("f", modifiers: .command)
                 }
             }

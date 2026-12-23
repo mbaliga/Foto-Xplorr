@@ -142,9 +142,11 @@ private slots:
         img.fill(Qt::blue);
         for (int y = 0; y < 300; ++y) for (int x = 0; x < 300; ++x) img.setPixel(x, y, qRgb(255, 0, 0));
         const QString path = m_tmp.filePath("turned.jpg");
-        QImageWriter writer(path, "jpg");
-        writer.setTransformation(QImageIOHandler::TransformationRotate90);
-        QVERIFY(writer.write(img));
+        {
+            QImageWriter writer(path, "jpg");                            // keeps the file open as long as it lives
+            writer.setTransformation(QImageIOHandler::TransformationRotate90);
+            QVERIFY(writer.write(img));
+        }
         const QImage whole = reader.read(path, 2000);
         QCOMPARE(whole.size(), QSize(300, 600));
         QVERIFY(qRed(whole.pixel(150, 100)) > 200 && qBlue(whole.pixel(150, 500)) > 200);
