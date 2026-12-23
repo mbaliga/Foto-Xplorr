@@ -137,19 +137,23 @@ jobs:
           QT_QPA_FONTDIR: C:\Windows\Fonts
         run: |
           $env:FOTOZ_JAVA_HOME = $env:JAVA_HOME; $env:FOTOZ_CORE_JARS = "$PWD\core-jars"
+          $env:QT_FORCE_STDERR_LOGGING = '1'
           ctest --test-dir build/app -C Release --output-on-failure
-          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          $tests = $LASTEXITCODE
+          if ($tests) { Get-Content build\app\tst_*.xml }
           # Once more with a real window and graphics, for video.
-          $env:QT_QUICK_BACKEND = ''; $env:FOTOZ_ONSCREEN = '1'; $env:FOTOZ_VIDEO = "$env:RUNNER_TEMP\demo\clip.mp4"; $env:QT_FORCE_STDERR_LOGGING = '1'
+          $env:QT_QUICK_BACKEND = ''; $env:FOTOZ_ONSCREEN = '1'; $env:FOTOZ_VIDEO = "$env:RUNNER_TEMP\demo\clip.mp4"
           & build\app\Release\tst_realcore.exe aVideoPlaysAndGetsATile
-          exit $LASTEXITCODE
+          if ($tests -or $LASTEXITCODE) { exit 1 }
       - name: Package
+        if: ${{ !cancelled() }}   # temporary
         run: |
           $vs = & "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe" -latest -property installationPath
           $redist = (Get-Content "$vs\VC\Auxiliary\Build\Microsoft.VCRedistVersion.default.txt").Trim()
           $env:VCToolsRedistDir = "$vs\VC\Redist\MSVC\$redist"
           ./desktop/scripts/package-windows.ps1 -Build build\app\Release -Core build\jvmcore\fotozcore.dll -Jars core-jars -Out dist
       - name: Install it, start it on some photos, and take it away again
+        if: ${{ !cancelled() }}   # temporary
         run: |
           $ErrorActionPreference = 'Stop'
           Copy-Item -Recurse "$env:RUNNER_TEMP\demo" "$env:RUNNER_TEMP\Fotos für Zoë"
@@ -226,12 +230,16 @@ jobs:
           QT_QUICK_BACKEND: software
         run: |
           export FOTOZ_JAVA_HOME="$JAVA_HOME" FOTOZ_CORE_JARS="$PWD/core-jars"
-          ctest --test-dir build/app --output-on-failure
+          tests=0
+          ctest --test-dir build/app --output-on-failure || { tests=1; cat build/app/tst_*.xml; }
           # Once more with a real window and graphics, for video.
           env -u QT_QUICK_BACKEND FOTOZ_ONSCREEN=1 FOTOZ_VIDEO="$RUNNER_TEMP/demo/clip.mp4" ./build/app/tst_realcore aVideoPlaysAndGetsATile
+          exit $tests
       - name: Package
+        if: ${{ !cancelled() }}   # temporary
         run: ./desktop/scripts/package-mac.sh build/app/Fotoz.app build/jvmcore/libfotozcore.dylib core-jars dist
       - name: Open the disk image, start Fotoz from it on some photos
+        if: ${{ !cancelled() }}   # temporary
         run: |
           set -euo pipefail
           photos="$RUNNER_TEMP/Fotos für Zoë"
