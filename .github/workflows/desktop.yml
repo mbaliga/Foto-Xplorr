@@ -124,6 +124,7 @@ jobs:
           "QT_DIR=$env:RUNNER_TEMP\qt\${{ env.QT_VERSION }}\msvc2022_64" >> $env:GITHUB_ENV
           "$env:RUNNER_TEMP\qt\${{ env.QT_VERSION }}\msvc2022_64\bin" >> $env:GITHUB_PATH
       - name: Build
+        id: build
         run: |
           $ErrorActionPreference = 'Stop'; $PSNativeCommandUseErrorActionPreference = $true
           cmake -S ut/jvmcore -B build/jvmcore -A x64
@@ -146,14 +147,14 @@ jobs:
           & build\app\Release\tst_realcore.exe aVideoPlaysAndGetsATile
           if ($tests -or $LASTEXITCODE) { exit 1 }
       - name: Package
-        if: ${{ !cancelled() }}   # temporary
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}   # one run says everything that is wrong
         run: |
           $vs = & "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe" -latest -property installationPath
           $redist = (Get-Content "$vs\VC\Auxiliary\Build\Microsoft.VCRedistVersion.default.txt").Trim()
           $env:VCToolsRedistDir = "$vs\VC\Redist\MSVC\$redist"
           ./desktop/scripts/package-windows.ps1 -Build build\app\Release -Core build\jvmcore\fotozcore.dll -Jars core-jars -Out dist
       - name: Install it, start it on some photos, and take it away again
-        if: ${{ !cancelled() }}   # temporary
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}   # one run says everything that is wrong
         run: |
           $ErrorActionPreference = 'Stop'
           Copy-Item -Recurse "$env:RUNNER_TEMP\demo" "$env:RUNNER_TEMP\Fotos für Zoë"
@@ -224,6 +225,7 @@ jobs:
           echo "QT_DIR=$RUNNER_TEMP/qt/${{ env.QT_VERSION }}/macos" >> "$GITHUB_ENV"
           echo "$RUNNER_TEMP/qt/${{ env.QT_VERSION }}/macos/bin" >> "$GITHUB_PATH"
       - name: Build
+        id: build
         run: |
           cmake -S ut/jvmcore -B build/jvmcore -DCMAKE_BUILD_TYPE=Release -DCMAKE_OSX_DEPLOYMENT_TARGET=12.0
           cmake --build build/jvmcore
@@ -241,10 +243,10 @@ jobs:
           env -u QT_QUICK_BACKEND FOTOZ_ONSCREEN=1 FOTOZ_VIDEO="$RUNNER_TEMP/demo/clip.mp4" ./build/app/tst_realcore aVideoPlaysAndGetsATile
           exit $tests
       - name: Package
-        if: ${{ !cancelled() }}   # temporary
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}   # one run says everything that is wrong
         run: ./desktop/scripts/package-mac.sh build/app/Fotoz.app build/jvmcore/libfotozcore.dylib core-jars dist
       - name: Open the disk image, start Fotoz from it on some photos
-        if: ${{ !cancelled() }}   # temporary
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}   # one run says everything that is wrong
         run: |
           set -euo pipefail
           photos="$RUNNER_TEMP/Fotos für Zoë"

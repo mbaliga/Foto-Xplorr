@@ -22,7 +22,9 @@ Copy-Item (Get-ChildItem "$env:VCToolsRedistDir\x64\Microsoft.VC*.CRT\*.dll").Fu
 
 Copy-Item $Core "$stage\core"
 Copy-Item -Recurse $Jars "$stage\core\jars"
-& "$env:JAVA_HOME\bin\jlink.exe" --add-modules java.base,java.logging,jdk.unsupported --strip-debug --no-header-files --no-man-pages --compress=2 --output "$stage\core\runtime"
+# Not compressed: a runtime started from another program can't find its own zip.dll to unpack itself, and ends the program.
+# The installer and the zip compress it anyway.
+& "$env:JAVA_HOME\bin\jlink.exe" --add-modules java.base,java.logging,jdk.unsupported --strip-debug --no-header-files --no-man-pages --compress=0 --output "$stage\core\runtime"
 Copy-Item "$repo\LICENSE*" $stage -ErrorAction SilentlyContinue
 
 # What the uninstaller may take away: exactly the files put there, never "everything in this folder".

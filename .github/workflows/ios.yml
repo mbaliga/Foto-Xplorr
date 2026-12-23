@@ -130,6 +130,7 @@ jobs:
           name: fotoz-demo-photos
           path: demo
       - name: Build for the iOS simulator (unsigned)
+        id: build
         working-directory: ios
         run: |
           set -o pipefail
@@ -158,8 +159,8 @@ jobs:
             -resultBundlePath build/Fotoz-tests.xcresult \
             CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO \
             2>&1 | tee xcodebuild-test.log
-      - name: Pictures of it (temporary)
-        if: always()
+      - name: What the walk saw, when it failed
+        if: ${{ failure() && steps.build.outcome == 'success' }}
         working-directory: ios
         run: |
           xcrun xcresulttool export attachments --path build/Fotoz-tests.xcresult --output-path build/shots || true
@@ -179,6 +180,7 @@ jobs:
                   print('SHOT-END')
           PY
       - name: Unsigned archive for the device slice
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         working-directory: ios
         run: |
           set -o pipefail

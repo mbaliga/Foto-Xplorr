@@ -18,7 +18,8 @@ inside="$app/Contents/Resources/core"
 mkdir -p "$inside"
 cp "$core" "$inside/libfotozcore.dylib"
 cp -R "$jars" "$inside/jars"
-"$JAVA_HOME/bin/jlink" --add-modules java.base,java.logging,jdk.unsupported --strip-debug --no-header-files --no-man-pages --compress=2 --output "$inside/runtime"
+# Not compressed, for the reason package-windows.ps1 gives; the disk image compresses it.
+"$JAVA_HOME/bin/jlink" --add-modules java.base,java.logging,jdk.unsupported --strip-debug --no-header-files --no-man-pages --compress=0 --output "$inside/runtime"
 
 # Ad-hoc, from the inside out: everything that is code, then the app around it.
 find "$inside" "$app/Contents/Frameworks" "$app/Contents/PlugIns" -type f \( -name '*.dylib' -o -perm -u+x \) -print0 | while IFS= read -r -d '' f; do
