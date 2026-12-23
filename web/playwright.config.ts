@@ -18,7 +18,6 @@ export default defineConfig({
     { name: "webkit", testMatch: /webkit\.spec\.ts/, use: { ...devices["Desktop Safari"], viewport: { width: 1280, height: 800 } } },
     { name: "ipad", testMatch: /webkit\.spec\.ts/, use: { ...devices["iPad (gen 7)"] } },
     { name: "phone", testMatch: /touch\.spec\.ts/, use: { ...devices["Pixel 7"], channel: "chrome" } },
-    { name: "zdiag", testMatch: /zdiag\.spec\.ts/, use: { ...devices["Desktop Chrome"], channel: "chrome" } },
     { name: "pictures", testMatch: /pictures\.spec\.ts/, use: { ...devices["Desktop Chrome"], channel: "chrome" } },
   ],
 });

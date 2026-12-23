@@ -10,7 +10,6 @@
     "preview": "vite preview --port 4174 --strictPort",
     "test": "vitest run",
     "test:e2e": "playwright test",
-    "icons": "tsx scripts/make-icons.ts",
     "fonts": "tsx scripts/make-fonts.ts",
     "licences": "tsx scripts/make-licences.ts"
   },

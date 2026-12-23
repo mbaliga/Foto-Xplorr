@@ -19,7 +19,11 @@ export function watch(page: Page): string[] {
 export async function open(page: Page, files: string[] | string = PICTURES, where = "./"): Promise<void> {
   await page.goto(where);
   await expect(page.getByTestId("welcome")).toBeVisible();
+  // Chrome on a computer won't take a folder in a window under 400 wide, so a phone-sized one is opened wider first.
+  const size = page.viewportSize(), narrow = typeof files === "string" && size && size.width < 400;
+  if (narrow) await page.setViewportSize({ ...size, width: 500 });
   await page.getByTestId(typeof files === "string" ? "folder-input" : "file-input").setInputFiles(files);
+  if (narrow) await page.setViewportSize(size);
   await expect(page.getByTestId("grid")).toBeVisible();
 }
 /** Waits until everything on screen has its picture. */

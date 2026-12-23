@@ -58,7 +58,7 @@ export function PhotoInfo(p: { item: Item }) {
       </div>
       {(m?.camera || e) && (
         <div class="fact"><b>{m?.camera ?? "Camera"}</b>{m?.lens && <span>{m.lens}</span>}
-          {e && <span>{[e.fNumber && `f/${+e.fNumber.toFixed(1)}`, e.seconds && shutter(e.seconds), e.iso && `ISO ${e.iso}`, (e.mm35 ?? e.mm) && `${Math.round((e.mm35 ?? e.mm)!)} mm`].filter(Boolean).join("   ")}</span>}
+          {e && <span class="exposure">{[e.fNumber && `f/${+e.fNumber.toFixed(1)}`, e.seconds && shutter(e.seconds), e.iso && `ISO ${e.iso}`, (e.mm35 ?? e.mm) && `${Math.round((e.mm35 ?? e.mm)!)} mm`].filter(Boolean).map((t) => <span key={t as string}>{t}</span>)}</span>}
         </div>
       )}
       {bars && <svg class="histogram" viewBox="0 0 160 56" preserveAspectRatio="none" role="img" aria-label="Brightness of the photo, dark to light">{bars.map((v, k) => <path key={k} d={curve(v, 160, 56)} class={`c${k}`} />)}</svg>}

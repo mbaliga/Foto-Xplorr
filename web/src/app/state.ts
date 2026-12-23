@@ -283,7 +283,7 @@ async function keptDir(create: boolean): Promise<FileSystemDirectoryHandle | nul
 /** Copies the chosen files into this browser's own storage, so they are here next time. */
 export async function keepCopy(): Promise<void> {
   const picked = get().sources.find((s) => s.kind === "picked"), dir = await keptDir(true);
-  if (!picked || !dir) return say("This browser can't keep a copy.");
+  if (!picked || !dir) return say("This browser won't keep a copy here. A private window never does.");
   const files = get().files.filter((f) => f.sourceId === picked.id), total = files.reduce((n, f) => n + f.size, 0);
   const room = await navigator.storage.estimate?.().catch(() => null);
   if (room?.quota && total > room.quota - (room.usage ?? 0)) return say("There isn't enough room in this browser for all of them.");

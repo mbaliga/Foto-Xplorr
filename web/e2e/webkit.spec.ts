@@ -104,18 +104,31 @@ test("a zip with a password", async ({ page }) => {
   expect(execFileSync("7z", ["t", "-prain", p], { encoding: "utf8" })).toContain("Everything is Ok");
 });
 
-test("a kept copy is there after a reload", async ({ page }) => {
-  await open(page, [join(PICTURES, "wood.jpg"), join(PICTURES, "city.jpg")]);
+test("a kept copy is there after a reload", async ({ playwright }, info) => {
+  // Playwright's ordinary windows are private ones, and Safari keeps nothing in those. This one has a profile of its own.
+  const { viewport, userAgent, deviceScaleFactor, isMobile, hasTouch, locale, timezoneId } = info.project.use;
+  const context = await playwright.webkit.launchPersistentContext(info.outputPath("profile"), { viewport, userAgent, deviceScaleFactor, isMobile, hasTouch, locale, timezoneId });
+  try {
+    const page = await context.newPage();
+    await open(page, [join(PICTURES, "wood.jpg"), join(PICTURES, "city.jpg")], "http://localhost:4174/");
+    await settled(page);
+    if (await page.getByTestId("open-rail").isVisible()) await page.getByTestId("open-rail").click();
+    await page.getByTestId("rail-library").click();
+    await page.getByTestId("keep").click();
+    await expect(page.getByTestId("library")).toHaveCount(0);
+    await page.reload();
+    await expect.poll(() => shownCount(page).catch(() => 0)).toBe(2);
+    await settled(page);
+  } finally { await context.close(); }
+});
+
+test("a private window says plainly that it can't keep a copy", async ({ page }) => {
+  await open(page, [join(PICTURES, "wood.jpg")]);
   await settled(page);
   if (await page.getByTestId("open-rail").isVisible()) await page.getByTestId("open-rail").click();
   await page.getByTestId("rail-library").click();
-  test.skip(!(await page.getByTestId("keep").count()), "this build of WebKit has no storage of its own");
-  page.on("console", (m) => { if (m.type() === "error") console.log("page:", m.text()); });
   await page.getByTestId("keep").click();
-  await page.waitForTimeout(2500);
-  console.log("kept copy says:", await page.getByTestId("toast").allTextContents());
-  await expect(page.getByTestId("library")).toHaveCount(0);
-  await page.reload();
-  await expect.poll(() => shownCount(page).catch(() => 0)).toBe(2);
-  await settled(page);
+  await expect(page.getByTestId("toast")).toContainText("private window");
+  await page.keyboard.press("Escape");
+  expect(await shownCount(page)).toBe(1);
 });
