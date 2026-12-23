@@ -55,7 +55,7 @@ struct Viewer: View {
                 GlyphButton("trash", "Delete for good", tint: Look.danger) { store.deleteForGood([asset.id]) }
             } else {
                 GlyphButton(asset.isFavourite ? "heart.fill" : "heart", asset.isFavourite ? "Remove from Favourites" : "Add to Favourites",
-                            tint: asset.isFavourite ? Look.accent : Look.ink) { store.setFavourite([asset.id], !asset.isFavourite) }
+                            tint: asset.isFavourite ? Look.accent : Look.ink) { store.setFavourite([asset.id], store.model.asset(asset.id)?.isFavourite != true) }
                     .keyboardShortcut("f", modifiers: [])
                 ShareButton { video.pause(); return [asset.id] }
                 details(asset)

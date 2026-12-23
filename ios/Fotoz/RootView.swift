@@ -64,7 +64,7 @@ private struct LibraryScreen: View {
                     grid(roomy: geo.size.width >= 600)
                 }
             }
-            .overlay(alignment: .leading) { if !wide { room(width: min(geo.size.width * 0.8, 300)) } }
+            .overlay { if !wide { ZStack(alignment: .leading) { room(width: min(geo.size.width * 0.8, 300)) }.frame(maxWidth: .infinity, alignment: .leading) } }
         }
         .overlay(alignment: .bottom) { NoticeLine().padding(.bottom, 20) }
         .sheet(isPresented: $store.settingsOpen) { SettingsView() }
@@ -94,12 +94,12 @@ private struct LibraryScreen: View {
                         .onKeyPress(.escape) { endSearch(); return .handled }
                         .focused($typing)
                         .onAppear { typing = store.query.isEmpty }     // the field can't take the keyboard before it is there
-                        .padding(.leading, wide ? 0 : 6)
+                        .padding(.leading, wide ? 12 : 6)
                         .accessibilityIdentifier("searchField")
                     GlyphButton("xmark", "Clear search", action: endSearch)
                         .keyboardShortcut(.cancelAction)
                 } else {
-                    Text(title).words(24, medium: true).lineLimit(1).padding(.leading, wide ? 0 : 4)
+                    Text(title).words(24, medium: true).lineLimit(1).padding(.leading, wide ? 12 : 4)       // over the months where nothing is before it
                         .accessibilityAddTraits(.isHeader).accessibilityIdentifier("title")
                     Spacer(minLength: 8)
                     GlyphButton("magnifyingglass", "Search") { searching = true }
@@ -107,7 +107,7 @@ private struct LibraryScreen: View {
                 }
             }
         }
-        .padding(.leading, wide ? 4 : 8).padding(.trailing, 8)
+        .padding(.horizontal, 8)
         .frame(height: 60)
         .clearOfWindowButtons(.leading)
     }
@@ -227,7 +227,7 @@ private struct Rail: View {
                         word(.album(item.album.id), item.album.title, aside: item.count)
                     }
                 }
-                .padding(.top, 20)
+                .padding(.top, 8)       // level with the title beside it
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
             .scrollIndicators(.hidden)

@@ -30,7 +30,11 @@ final class WalkTests: XCTestCase {
         b.tap()
     }
     private func go(_ place: String, titled: String? = nil) {
-        if button("Where to go").exists { button("Where to go").tap() }
+        if button("Where to go").exists {
+            button("Where to go").tap()
+            XCTAssertTrue(button(place).waitForExistence(timeout: 5))
+            XCTAssertEqual(button(place).frame.minX, 0, accuracy: 1, "the places come out of the left edge")
+        }
         press(place)
         XCTAssertTrue(app.staticTexts[titled ?? place].waitForExistence(timeout: 5))
         sleep(1)

@@ -90,6 +90,7 @@ final class PadTests: XCTestCase {
         XCTAssertEqual(page(), one)
         app.typeKey("f", modifierFlags: [])
         XCTAssertTrue(button("Remove from Favourites").waitForExistence(timeout: 5), "F marks a favourite")
+        Thread.sleep(forTimeInterval: 1.5)      // Photos has taken it in
         app.typeKey("f", modifierFlags: [])
         XCTAssertTrue(button("Add to Favourites").waitForExistence(timeout: 5))
         app.typeKey("i", modifierFlags: [])
@@ -98,7 +99,8 @@ final class PadTests: XCTestCase {
         app.coordinate(withNormalizedOffset: CGVector(dx: 0.2, dy: 0.8)).tap()
         Thread.sleep(forTimeInterval: 1)
         app.typeKey(.escape, modifierFlags: [])
-        XCTAssertTrue(tiles.firstMatch.waitForExistence(timeout: 5), "Esc leaves the photo")
+        XCTAssertTrue(button("Details").waitForNonExistence(timeout: 5), "Esc leaves the photo")
+        Thread.sleep(forTimeInterval: 1.5)
 
         // And in the grid.
         app.typeKey("f", modifierFlags: .command)
