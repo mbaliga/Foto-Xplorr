@@ -62,7 +62,7 @@ private struct LibraryScreen: View {
                     if store.access == .limited, store.model.place == .photos, store.selection.isEmpty { limited }
                     if let problem = store.coreError { line("Search isn't working: \(problem)") }
                     if !store.chips.isEmpty { chips }
-                    grid(wide: wide)
+                    grid(roomy: geo.size.width >= 600)
                 }
             }
             .overlay(alignment: .leading) { if !wide { room(width: min(geo.size.width * 0.8, 300)) } }
@@ -71,6 +71,10 @@ private struct LibraryScreen: View {
         .sheet(isPresented: $showSettings) { SettingsView() }
         .fullScreenCover(item: Binding(get: { viewing.map(Seed.init) }, set: { viewing = $0?.id })) { seed in
             Viewer(start: seed.id).environmentObject(store)
+        }
+        .background {
+            Button("Pick all") { store.selection = Set(store.model.visible.map(\.id)) }
+                .keyboardShortcut("a").disabled(typing || viewing != nil).opacity(0).accessibilityHidden(true)
         }
         .onChange(of: store.model.place) { _, _ in searching = false; typing = false }
     }
@@ -93,6 +97,7 @@ private struct LibraryScreen: View {
                         .padding(.leading, wide ? 0 : 6)
                         .accessibilityIdentifier("searchField")
                     GlyphButton("xmark", "Clear search") { store.query = ""; searching = false; typing = false }
+                        .keyboardShortcut(.cancelAction)
                 } else {
                     Text(title).words(24, medium: true).lineLimit(1).padding(.leading, wide ? 0 : 4)
                         .accessibilityAddTraits(.isHeader).accessibilityIdentifier("title")
@@ -117,9 +122,9 @@ private struct LibraryScreen: View {
             GlyphButton("trash", "Delete for good", tint: Look.danger) { store.deleteForGood(ids) }
         } else {
             GlyphButton("heart", "Add to Favourites") { store.setFavourite(ids, true) }
-            GlyphButton("square.and.arrow.up", "Share") { Share.send(ids, from: store) }
+            ShareButton { ids }
             GlyphButton("archivebox", place == .archived ? "Move out of Archived" : "Archive") { store.setArchived(ids, place != .archived) }
-            GlyphButton("trash", "Move to Trash") { store.trash(ids) }
+            GlyphButton("trash", "Move to Trash") { store.trash(ids) }.keyboardShortcut(.delete, modifiers: [])
         }
     }
 
@@ -162,11 +167,11 @@ private struct LibraryScreen: View {
 
     // MARK: photos
 
-    @ViewBuilder private func grid(wide: Bool) -> some View {
+    @ViewBuilder private func grid(roomy: Bool) -> some View {
         if store.model.visible.isEmpty {
             VStack { Spacer(); if !store.loading { Text(nothing).words(17, Look.dim) } else { ProgressView() }; Spacer() }.frame(maxWidth: .infinity)
         } else {
-            Timeline(tile: wide ? 150 : 92, open: { viewing = $0 })
+            Timeline(tile: roomy ? 150 : 92, open: { viewing = $0 })
         }
     }
     private var nothing: String {
@@ -223,7 +228,7 @@ private struct Rail: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
             .scrollIndicators(.hidden)
-            GlyphButton("gearshape", "Settings", action: settings).padding(.leading, 10).padding(.bottom, 8)
+            GlyphButton("gearshape", "Settings", action: settings).keyboardShortcut(",").padding(.leading, 10).padding(.bottom, 8)
         }
     }
 
@@ -238,7 +243,7 @@ private struct Rail: View {
             .padding(.leading, Look.margin)
             .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.plain).hoverEffect()
         .accessibilityAddTraits(here ? .isSelected : [])
     }
 }
@@ -252,7 +257,7 @@ struct NoticeLine: View {
                 Text(notice.text).words(15)
                 if !notice.undoTrash.isEmpty {
                     Button { store.restore(notice.undoTrash); store.notice = nil } label: { Text("Undo").words(15, medium: true, Look.accent).padding(.vertical, 12).contentShape(Rectangle()) }
-                        .buttonStyle(.plain)
+                        .buttonStyle(.plain).hoverEffect().keyboardShortcut("z")
                 }
             }
             .padding(.horizontal, 22).frame(minHeight: 46)

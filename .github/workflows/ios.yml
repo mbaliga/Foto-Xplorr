@@ -159,26 +159,14 @@ jobs:
             -resultBundlePath build/Fotoz-tests.xcresult \
             CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO \
             2>&1 | tee xcodebuild-test.log
-      - name: What the walk saw, when it failed
-        if: ${{ failure() && steps.build.outcome == 'success' }}
+      - name: Start an iPad
+        # It gets ready while the archive is made.
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         working-directory: ios
         run: |
-          xcrun xcresulttool export attachments --path build/Fotoz-tests.xcresult --output-path build/shots || true
-          python3 - <<'PY'
-          import base64, json, os, subprocess
-          d = 'build/shots'
-          for t in json.load(open(d + '/manifest.json')):
-              for a in t.get('attachments', []):
-                  src = os.path.join(d, a['exportedFileName']); name = a.get('suggestedHumanReadableName', '?')
-                  if not src.endswith(('.png', '.jpg', '.jpeg', '.heic')): continue
-                  for q in (60, 40, 20):
-                      subprocess.run(['sips', '-Z', '1000', '-s', 'format', 'jpeg', '-s', 'formatOptions', str(q), src, '--out', '/tmp/s.jpg'], capture_output=True)
-                      if os.path.getsize('/tmp/s.jpg') < 60000: break
-                  text = base64.b64encode(open('/tmp/s.jpg', 'rb').read()).decode()
-                  print('SHOT-BEGIN', name)
-                  for i in range(0, len(text), 4000): print(text[i:i + 4000])
-                  print('SHOT-END')
-          PY
+          PAD=$(./scripts/pick-simulator.sh iPad); echo "PAD=$PAD" >> "$GITHUB_ENV"
+          xcrun simctl shutdown "$UDID"
+          xcrun simctl boot "$PAD"
       - name: Unsigned archive for the device slice
         if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         working-directory: ios
@@ -193,6 +181,43 @@ jobs:
           # An unsigned archive cannot be installed; it proves the device slice compiles and links, and
           # is the input the signed lane re-signs. Zip it so the artifact is one file.
           ditto -c -k --sequesterRsrc --keepParent build/Fotoz.xcarchive build/Fotoz-unsigned.xcarchive.zip
+      - name: Walk through the app on the iPad, with the same photos
+        id: pad
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        working-directory: ios
+        run: |
+          set -euo pipefail
+          xcrun simctl bootstatus "$PAD" -b
+          find ../demo -type f -print0 | xargs -0 -n 10 xcrun simctl addmedia "$PAD"
+          xcrun simctl install "$PAD" build/dd/Build/Products/Debug-iphonesimulator/Fotoz.app
+          xcrun simctl privacy "$PAD" grant photos "$(grep -E '^FOTOZ_BUNDLE_ID' Config/Identity.xcconfig | sed 's/.*= *//')"
+          xcodebuild test-without-building \
+            -project Fotoz.xcodeproj -scheme Fotoz -only-testing:FotozUITests/PadTests \
+            -destination "id=$PAD" -derivedDataPath build/dd \
+            -resultBundlePath build/Fotoz-pad.xcresult \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO \
+            2>&1 | tee xcodebuild-pad.log
+      - name: What the walks saw, when one failed
+        if: ${{ always() && steps.build.outcome == 'success' }}
+        working-directory: ios
+        run: |
+          for t in tests pad; do xcrun xcresulttool export attachments --path "build/Fotoz-$t.xcresult" --output-path "build/shots-$t" || true; done
+          python3 - <<'PY'
+          import base64, glob, json, os, subprocess
+          for manifest in sorted(glob.glob('build/shots-*/manifest.json')):
+            d = os.path.dirname(manifest)
+            for t in json.load(open(manifest)):
+              for a in t.get('attachments', []):
+                  src = os.path.join(d, a['exportedFileName']); name = a.get('suggestedHumanReadableName', '?')
+                  if not src.endswith(('.png', '.jpg', '.jpeg', '.heic')): continue
+                  for q in (60, 40, 20):
+                      subprocess.run(['sips', '-Z', '1000', '-s', 'format', 'jpeg', '-s', 'formatOptions', str(q), src, '--out', '/tmp/s.jpg'], capture_output=True)
+                      if os.path.getsize('/tmp/s.jpg') < 60000: break
+                  text = base64.b64encode(open('/tmp/s.jpg', 'rb').read()).decode()
+                  print('SHOT-BEGIN', name)
+                  for i in range(0, len(text), 4000): print(text[i:i + 4000])
+                  print('SHOT-END')
+          PY
       # Convenience artifacts only (the Android lane's artifact quota has been hit before -- see the
       # android-debug.yml history -- so these must never be the thing that fails the job).
       - name: Upload logs and test results
@@ -205,6 +230,7 @@ jobs:
             gradle-ios.log
             ios/xcodebuild-*.log
             ios/build/Fotoz-tests.xcresult
+            ios/build/Fotoz-pad.xcresult
           if-no-files-found: warn
       - name: Upload unsigned archive
         if: startsWith(github.ref, 'refs/tags/ios-v') || github.event_name == 'workflow_dispatch'

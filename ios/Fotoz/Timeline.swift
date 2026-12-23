@@ -45,6 +45,7 @@ struct Tile: View {
     @State private var image: UIImage?
     @State private var inCloud = false
     @State private var request: PHImageRequestID?
+    @State private var loaded: CGFloat = 0
 
     var body: some View {
         Look.tile
@@ -57,6 +58,12 @@ struct Tile: View {
                     }
                     .frame(width: geo.size.width, height: geo.size.height)
                     .onAppear { load(side: geo.size.width) }
+                    .onChange(of: geo.size.width) { _, side in      // a wider window can make them bigger
+                        guard side > loaded * 1.3, let old = request else { return }
+                        store.images.cancelImageRequest(old)
+                        request = nil
+                        load(side: side)
+                    }
                 }
             }
             .overlay(alignment: .bottomLeading) {
@@ -76,6 +83,8 @@ struct Tile: View {
             }
             .clipped()
             .contentShape(Rectangle())
+            .contentShape(.hoverEffect, Rectangle())
+            .hoverEffect(.highlight)
             .onDisappear { if let request { store.images.cancelImageRequest(request) }; request = nil }
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(spoken)
@@ -95,6 +104,7 @@ struct Tile: View {
         opts.deliveryMode = .opportunistic
         opts.isNetworkAccessAllowed = false     // offline identity: never reach iCloud
         opts.resizeMode = .fast
+        loaded = side
         let px = side * UITraitCollection.current.displayScale
         request = store.images.requestImage(for: ph, targetSize: CGSize(width: px, height: px), contentMode: .aspectFill, options: opts) { img, info in
             if let img { image = img }

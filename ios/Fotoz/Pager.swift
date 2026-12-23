@@ -125,6 +125,7 @@ final class PhotoPage: UIViewController, UIScrollViewDelegate, UIGestureRecogniz
     private var player: PlayerView?
     private var request: PHImageRequestID?
     private var sharpened = false
+    private var laid = CGSize.zero
 
     init(id: String, isVideo: Bool, asset: PHAsset?, video: VideoControl) {
         self.id = id; self.isVideo = isVideo; self.asset = asset; self.video = video
@@ -171,11 +172,12 @@ final class PhotoPage: UIViewController, UIScrollViewDelegate, UIGestureRecogniz
 
     override func viewDidLayoutSubviews() {
         super.viewDidLayoutSubviews()
-        if scroll.zoomScale == 1, picture.frame.size != scroll.bounds.size {
-            picture.frame = CGRect(origin: .zero, size: scroll.bounds.size)
-            scroll.contentSize = scroll.bounds.size
-            player?.frame = picture.bounds
-        }
+        guard scroll.bounds.size != laid else { return }
+        laid = scroll.bounds.size
+        if scroll.zoomScale != 1 { scroll.zoomScale = 1 }      // turned or resized while zoomed in: start from the whole picture
+        picture.frame = CGRect(origin: .zero, size: laid)
+        scroll.contentSize = laid
+        player?.frame = picture.bounds
     }
 
     func becameCurrent() {

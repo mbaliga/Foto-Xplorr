@@ -58,6 +58,7 @@ targets:
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         UILaunchScreen: {}
+        UIApplicationSupportsIndirectInputEvents: true
         UIUserInterfaceStyle: Dark
         UIAppFonts:
           - hyle_grotesk_regular.ttf

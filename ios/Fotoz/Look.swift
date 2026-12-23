@@ -32,7 +32,7 @@ struct GlyphButton: View {
     }
     var body: some View {
         Button(action: action) {
-            Image(systemName: glyph).font(.system(size: 19, weight: .regular)).foregroundStyle(tint)
+            Label(label, systemImage: glyph).labelStyle(.iconOnly).font(.system(size: 19, weight: .regular)).foregroundStyle(tint)
                 .frame(width: Look.touch, height: Look.touch).contentShape(Rectangle())
         }
         .buttonStyle(.plain)

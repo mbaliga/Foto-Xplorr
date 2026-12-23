@@ -41,7 +41,6 @@ struct Viewer: View {
             guard !now.contains(current) else { return }
             if now.isEmpty { dismiss() } else { current = now[min(before.firstIndex(of: current) ?? 0, now.count - 1)] }
         }
-        .sheet(isPresented: $showDetails) { if let asset { Details(asset: asset) } }
     }
 
     private var asset: LibraryAsset? { store.model.visible.first { $0.id == current } }
@@ -52,19 +51,27 @@ struct Viewer: View {
             Spacer(minLength: 0)
             if store.model.place == .trash {
                 GlyphButton("arrow.uturn.backward", "Put back") { store.restore([asset.id]) }
-                GlyphButton("info.circle", "Details") { showDetails = true }
+                details(asset)
                 GlyphButton("trash", "Delete for good", tint: Look.danger) { store.deleteForGood([asset.id]) }
             } else {
                 GlyphButton(asset.isFavourite ? "heart.fill" : "heart", asset.isFavourite ? "Remove from Favourites" : "Add to Favourites",
                             tint: asset.isFavourite ? Look.accent : Look.ink) { store.setFavourite([asset.id], !asset.isFavourite) }
-                GlyphButton("square.and.arrow.up", "Share") { video.pause(); Share.send([asset.id], from: store) }
-                GlyphButton("info.circle", "Details") { showDetails = true }
+                    .keyboardShortcut("f", modifiers: [])
+                ShareButton { video.pause(); return [asset.id] }
+                details(asset)
                 GlyphButton("archivebox", store.model.place == .archived ? "Move out of Archived" : "Archive") { store.setArchived([asset.id], store.model.place != .archived) }
                 GlyphButton("trash", "Move to Trash") { bin(asset) }
             }
         }
         .padding(.horizontal, 6)
         .background(LinearGradient(colors: [.black.opacity(0.55), .clear], startPoint: .top, endPoint: .bottom).ignoresSafeArea())
+    }
+
+    /// Beside the button where there is room for that, and a sheet where there isn't.
+    private func details(_ asset: LibraryAsset) -> some View {
+        GlyphButton("info.circle", "Details") { showDetails.toggle() }
+            .keyboardShortcut("i", modifiers: [])
+            .popover(isPresented: $showDetails) { Details(asset: asset).environmentObject(store) }
     }
 
     /// The Trash only takes; what is in it is deleted with its own button.
@@ -113,13 +120,14 @@ private struct Details: View {
                     }
                 }
             }
-            .frame(maxWidth: .infinity, alignment: .leading)
+            .frame(minWidth: 264, maxWidth: .infinity, alignment: .leading)
             .padding(28)
         }
+        .scrollBounceBehavior(.basedOnSize)
         .presentationDetents([.medium, .large])
         .presentationBackground(Look.ground)
         .preferredColorScheme(.dark)
-        .task { await read() }
+        .task(id: asset.id) { await read() }
     }
 
     private var shape: String {
@@ -131,6 +139,7 @@ private struct Details: View {
     }
 
     private func read() async {
+        camera = ""; lens = ""; exposure = ""
         guard !asset.isVideo, let ph = store.phAssets[asset.id] else { return }
         let options = PHImageRequestOptions()
         options.isNetworkAccessAllowed = false     // offline identity: never reach iCloud

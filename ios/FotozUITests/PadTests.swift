@@ -1,0 +1,156 @@
+import XCTest
+
+/// The same app on an iPad: upright and on its side, with a keyboard and a pointer, and in a narrow window. ios.yml runs this
+/// on an iPad simulator with the same pictures in it; on an iPhone it has nothing to say.
+final class PadTests: XCTestCase {
+    private var app: XCUIApplication!
+
+    override func setUpWithError() throws {
+        try XCTSkipUnless(UIDevice.current.userInterfaceIdiom == .pad, "for an iPad")
+        continueAfterFailure = true
+        XCUIDevice.shared.orientation = .portrait
+        app = XCUIApplication()
+        app.launch()
+        XCTAssertTrue(tiles.firstMatch.waitForExistence(timeout: 120), "the library never appeared")
+    }
+
+    private var tiles: XCUIElementQuery { app.buttons.matching(identifier: "photo") }
+    private var width: CGFloat { app.windows.firstMatch.frame.width }
+    private func button(_ label: String) -> XCUIElement { app.buttons[label].firstMatch }
+    private func shot(_ name: String) {
+        Thread.sleep(forTimeInterval: 1.2)
+        let a = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+        a.name = name; a.lifetime = .keepAlways
+        add(a)
+    }
+    private func turn(_ way: UIDeviceOrientation) {
+        XCUIDevice.shared.orientation = way
+        Thread.sleep(forTimeInterval: 1.5)
+    }
+    /// The photo in the middle of the screen, by its spoken name.
+    private func page() -> String {
+        app.images.matching(identifier: "page").allElementsBoundByIndex.first { abs($0.frame.midX - app.frame.midX) < 20 }?.label ?? ""
+    }
+    /// Photos reach across the whole width, none of them blown up, with the places beside them.
+    private func checkWide(_ how: String) {
+        XCTAssertFalse(button("Where to go").exists, "\(how): the places are beside the photos")
+        XCTAssertTrue(button("Videos").exists, how)
+        let frames = tiles.allElementsBoundByIndex.prefix(12).map(\.frame)
+        XCTAssertGreaterThan(frames.map(\.maxX).max() ?? 0, width - 60, "\(how): photos reach the right edge")
+        XCTAssertLessThan(frames.map(\.width).max() ?? 999, 240, how)
+    }
+
+    func testAWideScreen() {
+        print("fotoz pad: window", app.windows.firstMatch.frame, "pointer", XCUIDevice.shared.supportsPointerInteraction)
+        checkWide("upright")
+        shot("pad-01-upright")
+        turn(.landscapeLeft)
+        checkWide("on its side")
+        shot("pad-02-side")
+        if XCUIDevice.shared.supportsPointerInteraction { tiles.element(boundBy: 2).hover(); shot("pad-03-pointer") }
+
+        // One photo. What it says about itself, and the share sheet, hang from their buttons.
+        tiles.element(boundBy: 0).tap()
+        XCTAssertTrue(button("Details").waitForExistence(timeout: 10))
+        shot("pad-04-photo-side")
+        button("Details").tap()
+        let shape = app.staticTexts.matching(NSPredicate(format: "label CONTAINS '×'")).firstMatch
+        XCTAssertTrue(shape.waitForExistence(timeout: 10))
+        XCTAssertGreaterThan(shape.frame.minX, width / 2, "details are by their button, not in the middle")
+        shot("pad-05-details")
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.2, dy: 0.8)).tap()
+        Thread.sleep(forTimeInterval: 1)
+        XCTAssertFalse(shape.exists)
+        button("Share").tap()
+        let sheet = app.otherElements["ActivityListView"].firstMatch
+        XCTAssertTrue(sheet.waitForExistence(timeout: 20))
+        XCTAssertGreaterThan(sheet.frame.midX, width / 2, "the share sheet is by its button")
+        shot("pad-06-share")
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.2, dy: 0.8)).tap()
+        Thread.sleep(forTimeInterval: 1)
+        turn(.portrait)
+        shot("pad-07-photo-upright")
+
+        // A keyboard: the next one, a favourite and back, details, and out.
+        let one = page()
+        XCTAssertFalse(one.isEmpty)
+        app.typeKey(.rightArrow, modifierFlags: [])
+        Thread.sleep(forTimeInterval: 1)
+        XCTAssertNotEqual(page(), one, "the right arrow turns the page")
+        app.typeKey(.leftArrow, modifierFlags: [])
+        Thread.sleep(forTimeInterval: 1)
+        XCTAssertEqual(page(), one)
+        app.typeKey("f", modifierFlags: [])
+        XCTAssertTrue(button("Remove from Favourites").waitForExistence(timeout: 5), "F marks a favourite")
+        app.typeKey("f", modifierFlags: [])
+        XCTAssertTrue(button("Add to Favourites").waitForExistence(timeout: 5))
+        app.typeKey("i", modifierFlags: [])
+        XCTAssertTrue(shape.waitForExistence(timeout: 5), "I shows the details")
+        shot("pad-08-details-upright")
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.2, dy: 0.8)).tap()
+        Thread.sleep(forTimeInterval: 1)
+        app.typeKey(.escape, modifierFlags: [])
+        XCTAssertTrue(tiles.firstMatch.waitForExistence(timeout: 5), "Esc leaves the photo")
+
+        // And in the grid.
+        app.typeKey("f", modifierFlags: .command)
+        XCTAssertTrue(app.textFields["searchField"].waitForExistence(timeout: 5), "⌘F searches")
+        app.typeText("not type:video")
+        shot("pad-09-search")
+        app.typeKey(.escape, modifierFlags: [])
+        XCTAssertTrue(app.staticTexts["title"].waitForExistence(timeout: 5), "Esc ends the search")
+        app.typeKey("a", modifierFlags: .command)
+        XCTAssertTrue(button("Clear selection").waitForExistence(timeout: 5), "⌘A picks them all")
+        shot("pad-10-picked")
+        button("Share").tap()
+        XCTAssertTrue(sheet.waitForExistence(timeout: 60))
+        shot("pad-11-share-many")
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.2, dy: 0.8)).tap()
+        Thread.sleep(forTimeInterval: 1)
+        app.typeKey(",", modifierFlags: .command)
+        XCTAssertTrue(app.staticTexts["Fotoz"].waitForExistence(timeout: 5), "⌘, opens the settings")
+        shot("pad-12-settings")
+        app.typeKey(.escape, modifierFlags: [])
+        Thread.sleep(forTimeInterval: 1)
+        XCTAssertFalse(app.staticTexts["Fotoz"].exists)
+    }
+
+    func testANarrowWindow() {
+        if !pull(to: CGSize(width: 390, height: 900)) {
+            // iPadOS opens apps full screen or in windows, as Settings says.
+            let settings = XCUIApplication(bundleIdentifier: "com.apple.Preferences")
+            settings.launch()
+            let row = settings.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH 'Multitasking'")).firstMatch
+            if row.waitForExistence(timeout: 20) { row.tap() }
+            shot("pad-20-multitasking")
+            let windows = settings.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH 'Windowed Apps'")).firstMatch
+            if windows.waitForExistence(timeout: 10) { windows.tap() }
+            shot("pad-21-multitasking-windows")
+            app.activate()
+            Thread.sleep(forTimeInterval: 2)
+            _ = pull(to: CGSize(width: 390, height: 900))
+        }
+        shot("pad-22-narrow")
+        XCTAssertLessThan(width, 600)
+        XCTAssertTrue(button("Where to go").exists, "in a narrow window the places are behind the photos")
+        button("Where to go").tap()
+        shot("pad-23-narrow-places")
+        button("Photos").tap()
+        Thread.sleep(forTimeInterval: 1)
+        tiles.element(boundBy: 0).tap()
+        XCTAssertTrue(button("Details").waitForExistence(timeout: 10))
+        button("Details").tap()
+        shot("pad-24-narrow-details")
+    }
+
+    /// Takes the window by its lower right corner, as a finger does.
+    private func pull(to size: CGSize) -> Bool {
+        let w = app.windows.firstMatch
+        let start = w.coordinate(withNormalizedOffset: .zero)
+        let corner = w.coordinate(withNormalizedOffset: CGVector(dx: 1, dy: 1)).withOffset(CGVector(dx: -8, dy: -8))
+        corner.press(forDuration: 0.2, thenDragTo: start.withOffset(CGVector(dx: size.width, dy: size.height)), withVelocity: .slow, thenHoldForDuration: 0.3)
+        Thread.sleep(forTimeInterval: 2)
+        print("fotoz pad: window now", app.windows.firstMatch.frame, "app", app.frame)
+        return width < 600
+    }
+}
