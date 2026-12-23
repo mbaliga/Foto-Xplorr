@@ -67,7 +67,7 @@ test("in the viewer: swipe on, pinch closer, pull down for details, up for actio
   await expect.poll(room).toBe("home");
   await page.waitForTimeout(400);
   await expect(page.getByTestId("viewer")).toBeVisible();
-  await expect(page.getByTestId("photo-info")).not.toBeInViewport();
+  await expect(page.getByTestId("photo-info")).toBeHidden();
   await f.drag([200, 460], [205, 260]);
   await expect.poll(room).toBe("bottom");
 });
