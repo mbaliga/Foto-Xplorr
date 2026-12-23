@@ -51,7 +51,7 @@ struct Viewer: View {
 
     private func top(_ asset: LibraryAsset) -> some View {
         HStack(spacing: 0) {
-            GlyphButton("chevron.left", "Back", action: leave)
+            GlyphButton("chevron.left", "Back", action: leave).keyboardShortcut(.cancelAction)
             Spacer(minLength: 0)
             if store.model.place == .trash {
                 GlyphButton("arrow.uturn.backward", "Put back") { store.restore([asset.id]) }

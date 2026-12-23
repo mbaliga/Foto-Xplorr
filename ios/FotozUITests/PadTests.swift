@@ -31,6 +31,14 @@ final class PadTests: XCTestCase {
         a.name = name; a.lifetime = .keepAlways
         add(a)
     }
+    /// Esc. What should follow is looked for; when it doesn't, the walk goes on by the button that does the same.
+    private func esc(_ what: String, until done: () -> Bool, otherwise label: String) {
+        app.typeKey(.escape, modifierFlags: [])
+        for _ in 0..<10 where !done() { Thread.sleep(forTimeInterval: 0.5) }
+        XCTAssertTrue(done(), what)
+        if !done(), button(label).exists { button(label).tap() }
+        Thread.sleep(forTimeInterval: 1.5)
+    }
     private func turn(_ way: UIDeviceOrientation) {
         XCUIDevice.shared.orientation = way
         Thread.sleep(forTimeInterval: 1.5)
@@ -98,19 +106,16 @@ final class PadTests: XCTestCase {
         shot("pad-08-details-upright")
         app.coordinate(withNormalizedOffset: CGVector(dx: 0.2, dy: 0.8)).tap()
         Thread.sleep(forTimeInterval: 1)
-        app.typeKey(.escape, modifierFlags: [])
-        shot("pad-08-esc")
-        XCTAssertTrue(button("Details").waitForNonExistence(timeout: 5), "Esc leaves the photo")
-        Thread.sleep(forTimeInterval: 1.5)
+        esc("Esc leaves the photo", until: { !button("Details").exists }, otherwise: "Back")
 
         // And in the grid.
         app.typeKey("f", modifierFlags: .command)
         XCTAssertTrue(app.textFields["searchField"].waitForExistence(timeout: 5), "⌘F searches")
-        Thread.sleep(forTimeInterval: 0.6)
+        let ready = expectation(for: NSPredicate(format: "hasKeyboardFocus == true"), evaluatedWith: app.textFields["searchField"])
+        wait(for: [ready], timeout: 10)
         app.typeText("not type:video")
         shot("pad-09-search")
-        app.typeKey(.escape, modifierFlags: [])
-        XCTAssertTrue(app.staticTexts["title"].waitForExistence(timeout: 5), "Esc ends the search")
+        esc("Esc ends the search", until: { app.staticTexts["title"].exists }, otherwise: "Clear search")
         app.typeKey("a", modifierFlags: .command)
         XCTAssertTrue(button("Clear selection").waitForExistence(timeout: 5), "⌘A picks them all")
         shot("pad-10-picked")
@@ -122,9 +127,7 @@ final class PadTests: XCTestCase {
         app.typeKey(",", modifierFlags: .command)
         XCTAssertTrue(app.staticTexts["Fotoz"].waitForExistence(timeout: 5), "⌘, opens the settings")
         shot("pad-12-settings")
-        app.typeKey(.escape, modifierFlags: [])
-        Thread.sleep(forTimeInterval: 1)
-        XCTAssertFalse(app.staticTexts["Fotoz"].exists)
+        esc("Esc closes the settings", until: { !app.staticTexts["Fotoz"].exists }, otherwise: "Close")
     }
 
     func testThenANarrowWindow() {
