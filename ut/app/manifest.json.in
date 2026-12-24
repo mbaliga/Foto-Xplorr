@@ -1,0 +1,15 @@
+{
+    "name": "fotoz.mbaliga",
+    "description": "A photo and video gallery that stays on this device. No network permission.",
+    "architecture": "@CLICK_ARCH@",
+    "title": "Fotoz",
+    "hooks": {
+        "fotoz": {
+            "apparmor": "fotoz.apparmor",
+            "desktop": "fotoz.desktop"
+        }
+    },
+    "version": "@PROJECT_VERSION@",
+    "maintainer": "A System of Cells <mbaliga@users.noreply.github.com>",
+    "framework": "@CLICK_FRAMEWORK@"
+}

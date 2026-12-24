@@ -8,7 +8,6 @@ import kotlinx.cinterop.allocArray
 import kotlinx.cinterop.nativeHeap
 import kotlinx.cinterop.set
 import kotlinx.cinterop.toKString
-import kotlinx.coroutines.runBlocking
 
 /**
  * ADR-013 point 2: "opaque handles and byte buffers only" -- these are the two small, shared
@@ -37,15 +36,6 @@ internal fun String.toHeapCString(): CPointer<ByteVar> {
     pointer[bytes.size] = 0
     return pointer
 }
-
-/**
- * Bridges this module's `suspend`-DAO calls (every Room query is `suspend`) onto the plain
- * synchronous `@CName` functions the C ABI needs. `runBlocking` is a real, ordinary part of
- * kotlinx-coroutines-core on Kotlin/Native (not a JVM-only assumption) -- the same bridge every
- * `jvmTest`/`desktopTest` in this constellation already uses for the identical reason, just on
- * the calling side instead of the test side.
- */
-internal fun <T> runBridge(block: suspend () -> T): T = runBlocking { block() }
 
 /**
  * Wraps any thrown exception into [BridgeStatus.INTERNAL_ERROR] plus its message, per this

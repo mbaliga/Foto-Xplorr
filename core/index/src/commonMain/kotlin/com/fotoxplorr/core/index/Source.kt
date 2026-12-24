@@ -30,6 +30,13 @@ interface Source {
     /** `null` when [SourceCapabilities.canThumbnail] is false, or this specific [locator] has no
      *  cheaper-than-[open] thumbnail path. */
     suspend fun thumbnail(locator: String, size: Int): SourceHandle?
+
+    /**
+     * Asked by the sweep about a row the pass did not find, just before it would be marked missing: is it there
+     * after all? A source that can look cheaply says so, which covers a file that was moved (to the trash, say)
+     * while the pass was running. The default keeps the pass's own answer.
+     */
+    suspend fun isStillThere(locator: String): Boolean = false
 }
 
 data class SourceCapabilities(
@@ -81,4 +88,6 @@ data class SourceItem(
      *  source kind that doesn't, or on API < 30 -- see `AndroidMediaStoreSource`). Carried onto
      *  `asset.ms_generation_modified` verbatim; [SyncEngine] itself never interprets it. */
     val generationModified: Long?,
+    /** When [trashed] and the source recorded it. `null` leaves whatever the catalogue already knows. */
+    val trashedAtMs: Long? = null,
 )

@@ -1,0 +1,281 @@
+# Windows and Mac builds of the Qt shell (docs/handoff/DESKTOP-PORT.md). Linux has its own lanes (linux.yml, ut.yml).
+#
+#   core     ubuntu   : the core's JVM build and tests, and the shell's own tests against it on Qt 6
+#   windows  windows  : Fotoz.exe with its core and Qt, the same tests, an installer and a zip (both unsigned)
+#   mac      macos    : Fotoz.app the same way, in a .dmg (unsigned)
+#
+# No secrets. A draft release only on `desktop-v*` tags.
+name: Fotoz Windows and Mac
+
+on:
+  push:
+    branches: [main]
+    tags: ["desktop-v*"]
+    paths: ["desktop/**", "ut/app/**", "ut/bridge/**", "ut/jvmcore/**", "core/**", ".github/workflows/desktop.yml"]
+  pull_request:
+    paths: ["desktop/**", "ut/app/**", "ut/bridge/**", "ut/jvmcore/**", "core/**", ".github/workflows/desktop.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: desktop-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  QT_VERSION: "6.8.3"      # the long-term release
+  AQT_VERSION: "3.3.0"
+
+jobs:
+  core:
+    name: Core on the JVM, and the shell on top of it (Linux)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          submodules: true
+          token: ${{ secrets.SUBMODULE_TOKEN || github.token }}
+      - uses: actions/setup-java@c5195efecf7bdfc987ee8bae7a71cb8b11521c00 # v4.7.1
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: android-actions/setup-android@651bceb6f9ca583f16b8d75b62c36ded2ae6fc9c # v4.0.0
+        with:
+          packages: platform-tools platforms;android-36 build-tools;36.0.0
+      - uses: gradle/actions/setup-gradle@ac638b010cf58a27ee6c972d7336334ccaf61c96 # v4.4.1
+      - name: sdk.dir for the composite builds
+        run: |
+          for d in . hyle-design-system shared-libraries; do
+            [ -f "$d/local.properties" ] || echo "sdk.dir=${ANDROID_HOME:?ANDROID_HOME not set}" > "$d/local.properties"
+          done
+      - name: Core tests and jars
+        run: |
+          export LANG=C.UTF-8 LC_ALL=C.UTF-8
+          ./gradlew --no-daemon :core:formats:jvmTest :core:index:jvmTest :ut:bridge:jvmTest :ut:bridge:jvmCoreJars
+          ls -l ut/bridge/build/jvm-core
+      - name: Hand the jars to the other lanes
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: fotoz-core-jars
+          path: ut/bridge/build/jvm-core
+          retention-days: 3
+          if-no-files-found: error
+      - name: Qt 6
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends cmake ninja-build g++ python3-pil ffmpeg \
+            qt6-base-dev qt6-declarative-dev qt6-declarative-dev-tools \
+            qml6-module-qtquick qml6-module-qtquick-controls qml6-module-qtquick-layouts qml6-module-qtquick-window \
+            qml6-module-qtquick-templates qml6-module-qtquick-dialogs qml6-module-qtqml-workerscript qml6-module-qtmultimedia \
+            gstreamer1.0-plugins-base gstreamer1.0-plugins-good gstreamer1.0-gl gstreamer1.0-libav qt6-image-formats-plugins \
+            libgl1-mesa-dri libegl-mesa0 qt6-qpa-plugins xvfb pulseaudio pulseaudio-utils
+      - name: Made-up photos and a video, for this lane and the others
+        run: python3 desktop/scripts/demo-photos.py "$RUNNER_TEMP/demo" 20
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: fotoz-desktop-demo
+          path: ${{ runner.temp }}/demo
+          retention-days: 3
+          if-no-files-found: error
+      - name: The shell's tests against the JVM core
+        env:
+          QT_QUICK_BACKEND: software
+        run: |
+          cmake -S ut/jvmcore -B build/jvmcore -G Ninja -DCMAKE_BUILD_TYPE=Release && cmake --build build/jvmcore
+          export FOTOZ_JAVA_HOME="$JAVA_HOME" FOTOZ_CORE_JARS="$PWD/ut/bridge/build/jvm-core"
+          cmake -S ut/app -B build/qt6 -G Ninja -DFOTOZ_QT_MAJOR=6 -DFOTOZ_DESKTOP=ON -DFOTOZ_BUILD_TESTS=ON \
+            -DFOTOZ_CORE_LIB="$PWD/build/jvmcore/libfotozcore.so" -DCMAKE_BUILD_TYPE=Release
+          cmake --build build/qt6
+          ctest --test-dir build/qt6 --output-on-failure
+      - name: A video plays, with a real window and graphics
+        run: |
+          pulseaudio --start --exit-idle-time=-1; pactl load-module module-null-sink
+          export FOTOZ_JAVA_HOME="$JAVA_HOME" FOTOZ_CORE_JARS="$PWD/ut/bridge/build/jvm-core"
+          FOTOZ_ONSCREEN=1 FOTOZ_VIDEO="$RUNNER_TEMP/demo/clip.mp4" QT_QPA_PLATFORM=xcb LIBGL_ALWAYS_SOFTWARE=1 \
+            xvfb-run -a -s '-screen 0 1400x1000x24' ./build/qt6/tst_realcore aVideoPlaysAndGetsATile
+
+  windows:
+    name: Windows (Qt 6, unsigned installer and zip)
+    runs-on: windows-2022
+    needs: core
+    timeout-minutes: 50
+    permissions:
+      contents: write      # the draft release, on `desktop-v*` tags only
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - uses: actions/setup-java@c5195efecf7bdfc987ee8bae7a71cb8b11521c00 # v4.7.1
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: fotoz-core-jars
+          path: core-jars
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: fotoz-desktop-demo
+          path: ${{ runner.temp }}/demo
+      - name: Qt ${{ env.QT_VERSION }}
+        run: |
+          pip install --quiet aqtinstall==${{ env.AQT_VERSION }}
+          python -m aqt install-qt windows desktop ${{ env.QT_VERSION }} win64_msvc2022_64 -m qtmultimedia qtimageformats -O "$env:RUNNER_TEMP\qt"
+          "QT_DIR=$env:RUNNER_TEMP\qt\${{ env.QT_VERSION }}\msvc2022_64" >> $env:GITHUB_ENV
+          "$env:RUNNER_TEMP\qt\${{ env.QT_VERSION }}\msvc2022_64\bin" >> $env:GITHUB_PATH
+      - name: Build
+        id: build
+        run: |
+          $ErrorActionPreference = 'Stop'; $PSNativeCommandUseErrorActionPreference = $true
+          cmake -S ut/jvmcore -B build/jvmcore -A x64
+          cmake --build build/jvmcore --config Release
+          cmake -S ut/app -B build/app -A x64 -DFOTOZ_QT_MAJOR=6 -DFOTOZ_DESKTOP=ON -DFOTOZ_BUILD_TESTS=ON `
+            "-DCMAKE_PREFIX_PATH=$($env:QT_DIR -replace '\\', '/')" "-DFOTOZ_CORE_LIB=$($PWD.Path -replace '\\', '/')/build/jvmcore/fotozcore.dll"
+          cmake --build build/app --config Release --parallel
+      - name: The shell's tests against the JVM core
+        env:
+          QT_QUICK_BACKEND: software
+          QT_QPA_FONTDIR: C:\Windows\Fonts
+        run: |
+          $env:FOTOZ_JAVA_HOME = $env:JAVA_HOME; $env:FOTOZ_CORE_JARS = "$PWD\core-jars"
+          $env:QT_FORCE_STDERR_LOGGING = '1'
+          ctest --test-dir build/app -C Release --output-on-failure
+          $tests = $LASTEXITCODE
+          if ($tests) { Get-Content build\app\tst_*.xml }
+          # Once more with a real window and graphics, for video.
+          $env:QT_QUICK_BACKEND = ''; $env:FOTOZ_ONSCREEN = '1'; $env:FOTOZ_VIDEO = "$env:RUNNER_TEMP\demo\clip.mp4"
+          & build\app\Release\tst_realcore.exe aVideoPlaysAndGetsATile
+          if ($tests -or $LASTEXITCODE) { exit 1 }
+      - name: Package
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}   # one run says everything that is wrong
+        run: |
+          $vs = & "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe" -latest -property installationPath
+          $redist = (Get-Content "$vs\VC\Auxiliary\Build\Microsoft.VCRedistVersion.default.txt").Trim()
+          $env:VCToolsRedistDir = "$vs\VC\Redist\MSVC\$redist"
+          ./desktop/scripts/package-windows.ps1 -Build build\app\Release -Core build\jvmcore\fotozcore.dll -Jars core-jars -Out dist
+      - name: Install it, start it on some photos, and take it away again
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}   # one run says everything that is wrong
+        run: |
+          $ErrorActionPreference = 'Stop'
+          Copy-Item -Recurse "$env:RUNNER_TEMP\demo" "$env:RUNNER_TEMP\Fotos für Zoë"
+          # Without the build's Qt and Java in reach: only what the installer brought may be used.
+          $env:PATH = "$env:SystemRoot\System32;$env:SystemRoot"; $env:JAVA_HOME = ''
+          $setup = (Get-Item dist\*-setup.exe).FullName
+          Start-Process -Wait $setup /S
+          $exe = "$env:LOCALAPPDATA\Programs\Fotoz\Fotoz.exe"
+          $env:QT_QUICK_BACKEND = 'software'; $env:QT_FORCE_STDERR_LOGGING = '1'
+          $said = "$env:RUNNER_TEMP\fotoz-out.txt", "$env:RUNNER_TEMP\fotoz-err.txt"
+          $app = Start-Process -PassThru -RedirectStandardOutput $said[0] -RedirectStandardError $said[1] $exe "`"$env:RUNNER_TEMP\Fotos für Zoë`""
+          $tiles = "$env:LOCALAPPDATA\fotoz\fotoz\cache\tiles"
+          $n = 0
+          foreach ($i in 1..45) { Start-Sleep 2; $n = @(Get-ChildItem $tiles -Recurse -Filter *.jpg -ErrorAction SilentlyContinue).Count; if ($n -ge 10 -or $app.HasExited) { break } }
+          Get-Content $said
+          if ($app.HasExited) {
+            Get-Content hs_err_pid*.log -TotalCount 120 -ErrorAction SilentlyContinue   # what the core's runtime leaves behind after a crash anywhere in Fotoz
+            throw "Fotoz ended by itself with $($app.ExitCode)"
+          }
+          if ($n -lt 10) { throw "only $n photos were read and drawn" }
+          "installed, started, $n photos read and drawn"
+          Stop-Process $app; $app.WaitForExit()
+          Start-Process -Wait "$env:LOCALAPPDATA\Programs\Fotoz\Uninstall.exe" '/S', "_?=$env:LOCALAPPDATA\Programs\Fotoz"
+          if (Test-Path $exe) { throw 'the uninstaller left Fotoz behind' }
+          if (@(Get-ChildItem "$env:RUNNER_TEMP\Fotos für Zoë" -Recurse -File).Count -lt 20) { throw 'photos are missing' }
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        continue-on-error: true
+        with:
+          name: fotoz-windows-unsigned
+          path: |
+            dist/*.exe
+            dist/*.zip
+          if-no-files-found: error
+      - name: Attach to a DRAFT release (tags only)
+        if: startsWith(github.ref, 'refs/tags/desktop-v')
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1 || gh release create "$GITHUB_REF_NAME" --draft --title "Fotoz $GITHUB_REF_NAME" --notes "Unsigned Windows and Mac builds. Draft: review before publishing." || true
+          gh release upload "$GITHUB_REF_NAME" dist/*.exe dist/*.zip --clobber
+
+  mac:
+    name: Mac (Qt 6, unsigned disk image)
+    runs-on: macos-latest
+    needs: core
+    timeout-minutes: 50
+    permissions:
+      contents: write      # the draft release, on `desktop-v*` tags only
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - uses: actions/setup-java@c5195efecf7bdfc987ee8bae7a71cb8b11521c00 # v4.7.1
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: fotoz-core-jars
+          path: core-jars
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: fotoz-desktop-demo
+          path: ${{ runner.temp }}/demo
+      - name: Qt ${{ env.QT_VERSION }}
+        run: |
+          python3 -m venv "$RUNNER_TEMP/py" && "$RUNNER_TEMP/py/bin/pip" install --quiet aqtinstall==${{ env.AQT_VERSION }}
+          "$RUNNER_TEMP/py/bin/python" -m aqt install-qt mac desktop ${{ env.QT_VERSION }} clang_64 -m qtmultimedia qtimageformats -O "$RUNNER_TEMP/qt"
+          echo "QT_DIR=$RUNNER_TEMP/qt/${{ env.QT_VERSION }}/macos" >> "$GITHUB_ENV"
+          echo "$RUNNER_TEMP/qt/${{ env.QT_VERSION }}/macos/bin" >> "$GITHUB_PATH"
+      - name: Build
+        id: build
+        run: |
+          cmake -S ut/jvmcore -B build/jvmcore -DCMAKE_BUILD_TYPE=Release -DCMAKE_OSX_DEPLOYMENT_TARGET=12.0
+          cmake --build build/jvmcore
+          cmake -S ut/app -B build/app -DCMAKE_BUILD_TYPE=Release -DCMAKE_OSX_DEPLOYMENT_TARGET=12.0 -DCMAKE_PREFIX_PATH="$QT_DIR" \
+            -DFOTOZ_QT_MAJOR=6 -DFOTOZ_DESKTOP=ON -DFOTOZ_BUILD_TESTS=ON -DFOTOZ_CORE_LIB="$PWD/build/jvmcore/libfotozcore.dylib"
+          cmake --build build/app --parallel
+      - name: The shell's tests against the JVM core
+        env:
+          QT_QUICK_BACKEND: software
+        run: |
+          export FOTOZ_JAVA_HOME="$JAVA_HOME" FOTOZ_CORE_JARS="$PWD/core-jars"
+          tests=0
+          ctest --test-dir build/app --output-on-failure || { tests=1; cat build/app/tst_*.xml; }
+          # Once more with a real window and graphics, for video.
+          env -u QT_QUICK_BACKEND FOTOZ_ONSCREEN=1 FOTOZ_VIDEO="$RUNNER_TEMP/demo/clip.mp4" ./build/app/tst_realcore aVideoPlaysAndGetsATile
+          exit $tests
+      - name: Package
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}   # one run says everything that is wrong
+        run: ./desktop/scripts/package-mac.sh build/app/Fotoz.app build/jvmcore/libfotozcore.dylib core-jars dist
+      - name: Open the disk image, start Fotoz from it on some photos
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}   # one run says everything that is wrong
+        run: |
+          set -euo pipefail
+          photos="$RUNNER_TEMP/Fotos für Zoë"
+          cp -R "$RUNNER_TEMP/demo" "$photos"
+          hdiutil attach dist/*.dmg -mountpoint "$RUNNER_TEMP/image" -nobrowse
+          cp -R "$RUNNER_TEMP/image/Fotoz.app" "$RUNNER_TEMP/Fotoz.app"
+          hdiutil detach "$RUNNER_TEMP/image" || true
+          mv "$RUNNER_TEMP/qt" "$RUNNER_TEMP/qt-away"          # only what the app brought may be used
+          env -u JAVA_HOME QT_QUICK_BACKEND=software "$RUNNER_TEMP/Fotoz.app/Contents/MacOS/Fotoz" "$photos" & app=$!
+          n=0
+          for i in $(seq 45); do
+            sleep 2
+            n=$({ find "$HOME/Library/Caches/fotoz/fotoz/tiles" -name '*.jpg' 2>/dev/null || true; } | wc -l)   # not there until the first one is kept
+            [ "$n" -ge 10 ] && break
+            kill -0 $app || { echo "Fotoz ended by itself"; exit 1; }
+          done
+          [ "$n" -ge 10 ] || { echo "only $n photos were read and drawn"; find "$HOME/Library/Caches" -path '*otoz*' | head -20; exit 1; }
+          echo "started from the disk image, $n photos read and drawn"
+          kill $app
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        continue-on-error: true
+        with:
+          name: fotoz-mac-unsigned
+          path: dist/*.dmg
+          if-no-files-found: error
+      - name: Attach to a DRAFT release (tags only)
+        if: startsWith(github.ref, 'refs/tags/desktop-v')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1 || gh release create "$GITHUB_REF_NAME" --draft --title "Fotoz $GITHUB_REF_NAME" --notes "Unsigned Windows and Mac builds. Draft: review before publishing." || true
+          gh release upload "$GITHUB_REF_NAME" dist/*.dmg --clobber

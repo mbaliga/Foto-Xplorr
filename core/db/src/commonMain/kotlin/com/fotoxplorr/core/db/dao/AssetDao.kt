@@ -79,6 +79,15 @@ interface AssetDao {
     @Query("SELECT asset_id, locator FROM asset WHERE source_id = :sourceId AND availability IN (:availabilities)")
     suspend fun idsAndLocatorsForSource(sourceId: SourceId, availabilities: List<String>): List<AssetIdLocator>
 
+    /** What a folder scan already knows about a source's files, so an unchanged file's headers are read once, not on
+     *  every scan. `reader_version` is `ms_generation_modified`, which a folder source uses for its facts reader's
+     *  version (`LocalFacts.version`, `:core:index`). */
+    @Query(
+        "SELECT locator, revision, ms_generation_modified AS reader_version, width, height, duration_ms, date_taken_ms, " +
+            "trashed, trashed_at_ms FROM asset WHERE source_id = :sourceId",
+    )
+    suspend fun knownFactsForSource(sourceId: SourceId): List<KnownFacts>
+
     @Query("UPDATE asset SET availability = :availability WHERE asset_id IN (:assetIds)")
     suspend fun setAvailability(assetIds: List<AssetId>, availability: String)
 
@@ -100,4 +109,16 @@ interface AssetDao {
 data class AssetIdLocator(
     @ColumnInfo(name = "asset_id") val assetId: AssetId,
     @ColumnInfo(name = "locator") val locator: String,
+)
+
+data class KnownFacts(
+    @ColumnInfo(name = "locator") val locator: String,
+    @ColumnInfo(name = "revision") val revision: Long,
+    @ColumnInfo(name = "reader_version") val readerVersion: Long?,
+    @ColumnInfo(name = "width") val width: Int,
+    @ColumnInfo(name = "height") val height: Int,
+    @ColumnInfo(name = "duration_ms") val durationMs: Long,
+    @ColumnInfo(name = "date_taken_ms") val dateTakenMs: Long,
+    @ColumnInfo(name = "trashed") val trashed: Boolean,
+    @ColumnInfo(name = "trashed_at_ms") val trashedAtMs: Long?,
 )

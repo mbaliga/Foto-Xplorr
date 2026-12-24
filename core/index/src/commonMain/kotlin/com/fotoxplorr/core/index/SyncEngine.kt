@@ -89,7 +89,7 @@ class SyncEngine(
         // enforcement mechanism, the same way MediaIndexer's delta branch is structurally `Unit`
         // -- there is no flag to accidentally flip, sweep() is simply never called otherwise.
         if (fullyEnumerated && !partialAccess) {
-            sweep(sourceRow.sourceId, foundLocators)
+            sweep(source, sourceRow.sourceId, foundLocators)
         }
 
         return SyncResult.Completed(seen, fullyEnumerated)
@@ -128,33 +128,35 @@ class SyncEngine(
         val revision = assetRevision(item.dateModifiedMs, item.sizeBytes)
 
         if (existing != null) {
-            // .copy() deliberately leaves fingerprint/contentHash/xmpDocumentId/trashedAtMs/
-            // orientation untouched: none of them come from a SourceItem, and a sync pass must
-            // never silently wipe a value only a later, more specific pass (fingerprinting,
-            // metadata read, trash-confirmation) can fill in.
-            assetDao.update(
-                existing.copy(
-                    contentUri = item.contentUri,
-                    displayName = item.displayName,
-                    mime = item.mime,
-                    formatId = format.formatId,
-                    sizeBytes = item.sizeBytes,
-                    width = item.width,
-                    height = item.height,
-                    durationMs = item.durationMs,
-                    dateTakenMs = item.dateTakenMs,
-                    dateModifiedMs = item.dateModifiedMs,
-                    dateAddedMs = item.dateAddedMs,
-                    relativePath = item.relativePath,
-                    folderKey = key,
-                    bucketId = item.bucketId,
-                    bucketName = item.bucketName,
-                    availability = Availability.ONLINE,
-                    trashed = item.trashed,
-                    msGenerationModified = item.generationModified,
-                    revision = revision,
-                ),
+            // .copy() deliberately leaves fingerprint/contentHash/xmpDocumentId/orientation
+            // untouched: none of them come from a SourceItem, and a sync pass must never silently
+            // wipe a value only a later, more specific pass (fingerprinting, metadata read) can
+            // fill in. trashedAtMs is only ever added to, for the same reason.
+            val updated = existing.copy(
+                contentUri = item.contentUri,
+                displayName = item.displayName,
+                mime = item.mime,
+                formatId = format.formatId,
+                sizeBytes = item.sizeBytes,
+                width = item.width,
+                height = item.height,
+                durationMs = item.durationMs,
+                dateTakenMs = item.dateTakenMs,
+                dateModifiedMs = item.dateModifiedMs,
+                dateAddedMs = item.dateAddedMs,
+                relativePath = item.relativePath,
+                folderKey = key,
+                bucketId = item.bucketId,
+                bucketName = item.bucketName,
+                availability = Availability.ONLINE,
+                trashed = item.trashed,
+                trashedAtMs = item.trashedAtMs ?: existing.trashedAtMs,
+                msGenerationModified = item.generationModified,
+                revision = revision,
             )
+            // A folder source reports every file on every pass, and most of them have not changed:
+            // writing those rows back would be one transaction per photo in the library.
+            if (updated != existing) assetDao.update(updated)
         } else {
             val assetId = AssetId(
                 assetDao.insert(
@@ -183,7 +185,7 @@ class SyncEngine(
                         xmpDocumentId = null,
                         availability = Availability.ONLINE,
                         trashed = item.trashed,
-                        trashedAtMs = null,
+                        trashedAtMs = item.trashedAtMs,
                         msGenerationModified = item.generationModified,
                         revision = revision,
                     ),
@@ -196,11 +198,11 @@ class SyncEngine(
         }
     }
 
-    private suspend fun sweep(sourceId: SourceId, seenLocators: Set<String>) {
+    private suspend fun sweep(source: Source, sourceId: SourceId, seenLocators: Set<String>) {
         // Reconciles both still-ONLINE rows and any this source's own reconnect (markSourceOnline)
         // left OFFLINE from before the gap -- see idsAndLocatorsForSource's own doc.
         val candidates = assetDao.idsAndLocatorsForSource(sourceId, listOf(Availability.ONLINE, Availability.OFFLINE))
-        val missing = candidates.filter { it.locator !in seenLocators }
+        val missing = candidates.filter { it.locator !in seenLocators && !source.isStillThere(it.locator) }
         if (missing.isNotEmpty()) {
             // ADR-011 §6: a fully-enumerated online source that doesn't find a previously-known
             // file marks it MISSING_CONFIRMED, not OFFLINE (OFFLINE is the whole-source case,

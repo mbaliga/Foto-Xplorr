@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <key>CFBundleName</key><string>Fotoz</string>
+  <key>CFBundleDisplayName</key><string>Fotoz</string>
+  <key>CFBundleExecutable</key><string>Fotoz</string>
+  <key>CFBundleIdentifier</key><string>@FOTOZ_BUNDLE_ID@</string>
+  <key>CFBundlePackageType</key><string>APPL</string>
+  <key>CFBundleShortVersionString</key><string>@PROJECT_VERSION@</string>
+  <key>CFBundleVersion</key><string>@PROJECT_VERSION@</string>
+  <key>CFBundleIconFile</key><string>fotoz.icns</string>
+  <key>LSMinimumSystemVersion</key><string>12.0</string>
+  <key>LSApplicationCategoryType</key><string>public.app-category.photography</string>
+  <key>NSHighResolutionCapable</key><true/>
+  <key>NSRequiresAquaSystemAppearance</key><false/>
+  <key>NSPicturesFolderUsageDescription</key><string>Fotoz shows the photos and videos in the folders you choose.</string>
+  <key>NSDocumentsFolderUsageDescription</key><string>Fotoz shows the photos and videos in the folders you choose.</string>
+  <key>NSDesktopFolderUsageDescription</key><string>Fotoz shows the photos and videos in the folders you choose.</string>
+  <key>NSDownloadsFolderUsageDescription</key><string>Fotoz shows the photos and videos in the folders you choose.</string>
+  <key>NSRemovableVolumesUsageDescription</key><string>Fotoz shows the photos and videos in the folders you choose.</string>
+</dict>
+</plist>
