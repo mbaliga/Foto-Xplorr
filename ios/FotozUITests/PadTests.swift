@@ -31,10 +31,14 @@ final class PadTests: XCTestCase {
         a.name = name; a.lifetime = .keepAlways
         add(a)
     }
-    /// Esc. What should follow is looked for; when it doesn't, the walk goes on by the button that does the same.
+    /// Esc, or ⌘. which iPadOS counts as the same for keyboards without one: the simulator doesn't pass every Esc on.
+    /// When neither is heard, the walk goes on by the button.
     private func esc(_ what: String, until done: () -> Bool, otherwise label: String) {
-        app.typeKey(.escape, modifierFlags: [])
-        for _ in 0..<10 where !done() { Thread.sleep(forTimeInterval: 0.5) }
+        for (name, key) in [("Esc", { self.app.typeKey(.escape, modifierFlags: []) }), ("⌘.", { self.app.typeKey(".", modifierFlags: .command) })] where !done() {
+            key()
+            for _ in 0..<6 where !done() { Thread.sleep(forTimeInterval: 0.5) }
+            print("fotoz pad:", what, name, done())
+        }
         XCTAssertTrue(done(), what)
         if !done(), button(label).exists { button(label).tap() }
         Thread.sleep(forTimeInterval: 1.5)
@@ -114,6 +118,7 @@ final class PadTests: XCTestCase {
         let ready = expectation(for: NSPredicate(format: "hasKeyboardFocus == true"), evaluatedWith: app.textFields["searchField"])
         wait(for: [ready], timeout: 10)
         app.typeText("not type:video")
+        XCTAssertTrue(app.staticTexts["not type: video"].waitForExistence(timeout: 5), "what the search understood")
         shot("pad-09-search")
         esc("Esc ends the search", until: { app.staticTexts["title"].exists }, otherwise: "Clear search")
         app.typeKey("a", modifierFlags: .command)

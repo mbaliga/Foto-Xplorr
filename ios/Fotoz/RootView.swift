@@ -161,7 +161,7 @@ private struct LibraryScreen: View {
         ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: 18) {
                 ForEach(Array(store.chips.enumerated()), id: \.offset) { _, chip in
-                    Text(chip.negated ? "not \(chip.label)" : chip.label).words(13, Look.accent)
+                    Text(chip.label).words(13, Look.accent)
                 }
             }.padding(.horizontal, Look.margin)
         }
