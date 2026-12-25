@@ -1,9 +1,11 @@
 package com.fotoxplorr.app.media
 
+import com.fotoxplorr.core.model.MediaId
 import com.fotoxplorr.core.organize.ScanPlan
 import com.fotoxplorr.core.organize.SweepPolicy
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.channelFlow
+import kotlinx.coroutines.flow.first
 
 class MediaIndexer(
     private val scanner: MediaScanner,
@@ -15,6 +17,8 @@ class MediaIndexer(
      * deliberately can't -- see its own doc) still gets to know. A no-op by default so every
      * plain-JUnit test here stays exactly that: plain JUnit, no Android framework involved. */
     private val onSweepRefused: (catalogueSize: Int, missingCount: Int) -> Unit = { _, _ -> },
+    /** Reads single items for [refreshItems]. */
+    private val itemReader: MediaItemReader = MediaItemReader { null },
 ) {
     init {
         require(batchSize > 0) { "batchSize must be positive" }
@@ -26,8 +30,7 @@ class MediaIndexer(
      * A full pass reconciles deletions; a delta pass upserts only what changed and leaves every
      * untouched row alone. Deletion reconciliation is therefore only possible on a full pass — a
      * delta cannot tell "absent because unchanged" from "absent because deleted" — so deletions
-     * are picked up by the next full pass or by the repository's own removal calls when the user
-     * trashes something in-app.
+     * are picked up by the next full pass or, for what the user does in-app, by [refreshItems].
      *
      * A full pass's own deletion reconciliation ("sweep") is itself gated by [sweepPolicy]
      * (TRAPS #8): every row this pass discovered was already upserted above, so [sweepPolicy]
@@ -90,6 +93,33 @@ class MediaIndexer(
             }
             send(event)
         }
+    }
+
+    /**
+     * Brings the catalogue up to date for [ids] right after [change] was done to them, without a scan.
+     *
+     * What the source says now wins: a row that is there is stored as it is, even when it
+     * contradicts [change] (one photo of a batch that Android did not trash). Only what the source
+     * does not answer is taken from [change] itself, which Android has just confirmed.
+     *
+     * @return the ids the source confirmed no longer exist after a [MediaChange.DELETED]. Empty when
+     *   it could not be read, so a caller never forgets anything about an item on a guess.
+     */
+    suspend fun refreshItems(ids: Set<MediaId>, change: MediaChange): Set<MediaId> {
+        if (ids.isEmpty()) return emptySet()
+        val rows = itemReader.readItems(ids)
+        if (!rows.isNullOrEmpty()) repository.upsert(rows)
+        val unanswered = ids - rows.orEmpty().mapTo(HashSet()) { it.id }
+        if (unanswered.isEmpty()) return emptySet()
+        when (change) {
+            MediaChange.DELETED -> repository.remove(unanswered)
+            MediaChange.TRASHED, MediaChange.RESTORED -> repository.upsert(
+                repository.observeAll().first().filter { it.id in unanswered }
+                    .map { it.copy(isTrashed = change == MediaChange.TRASHED) },
+            )
+            MediaChange.EDITED -> Unit
+        }
+        return if (change == MediaChange.DELETED && rows != null) unanswered else emptySet()
     }
 
     private companion object {

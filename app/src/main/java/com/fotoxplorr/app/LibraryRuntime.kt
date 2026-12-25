@@ -12,6 +12,7 @@ import com.fotoxplorr.app.favorites.FavoriteStore
 import com.fotoxplorr.app.formats.AnimationIndex
 import com.fotoxplorr.app.index.AndroidMediaSync
 import com.fotoxplorr.app.media.AndroidMediaStoreScanner
+import com.fotoxplorr.app.media.MediaChange
 import com.fotoxplorr.app.media.MediaIndexer
 import com.fotoxplorr.app.media.MediaStoreChangeObserver
 import com.fotoxplorr.app.media.PrefsScanWatermark
@@ -30,6 +31,7 @@ import com.fotoxplorr.core.db.FotozDatabase
 import com.fotoxplorr.core.db.FotozVectorsDatabase
 import com.fotoxplorr.core.db.migration.MigrationToV2
 import com.fotoxplorr.core.index.SyncResult
+import com.fotoxplorr.core.model.MediaId
 import com.fotoxplorr.core.organize.ScanPlan
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -39,7 +41,9 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.debounce
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 /**
  * What a scan is doing right now, for the UI's own banner. Was declared inside
@@ -80,8 +84,10 @@ class LibraryRuntime private constructor(context: Context) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 
     val repository: SqliteMediaRepository = SqliteMediaRepository(appContext)
+    private val scanner = AndroidMediaStoreScanner(appContext.contentResolver)
     private val indexer = MediaIndexer(
-        scanner = AndroidMediaStoreScanner(appContext.contentResolver),
+        scanner = scanner,
+        itemReader = scanner,
         repository = repository,
         watermark = PrefsScanWatermark(appContext),
         onSweepRefused = { catalogueSize, missingCount ->
@@ -253,6 +259,25 @@ class LibraryRuntime private constructor(context: Context) {
 
     fun requestScan(userRequested: Boolean) {
         scanRequests.trySend(userRequested)
+    }
+
+    /**
+     * Shows what was just done to [ids] at once ([MediaIndexer.refreshItems]). On this process's own
+     * scope, so a rotation cannot lose it. [onGone] gets, on the main thread, the ids confirmed
+     * permanently deleted: only those may lose their marks.
+     */
+    fun itemsChanged(ids: Set<MediaId>, change: MediaChange, onGone: (Set<MediaId>) -> Unit = {}) {
+        scope.launch {
+            val gone = indexer.refreshItems(ids, change)
+            if (gone.isNotEmpty()) withContext(Dispatchers.Main) { onGone(gone) }
+            FotozWidgets.requestRefresh(appContext)
+            // A scan already under way may have read these rows before the change and store them
+            // after it, so they are read once more when it is over.
+            if (_scanState.value is ScanState.Scanning) {
+                _scanState.first { it !is ScanState.Scanning }
+                indexer.refreshItems(ids, change)
+            }
+        }
     }
 
     /** Subscribes to MediaStore changes exactly once per process -- registered once when

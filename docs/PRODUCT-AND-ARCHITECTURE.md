@@ -90,6 +90,13 @@ operation on Android 11+ goes through the platform's own confirmation dialog
 deletes media behind the user's back, and on older versions it refuses rather than working around
 the absence of that dialog.
 
+What was just trashed, restored, deleted or renamed is read back by id and shown at once
+(`MediaIndexer.refreshItems`): a delta scan goes by `DATE_MODIFIED`, which none of these change. A
+permanent delete forgets the marks of the deleted items only, so photos on a memory card that is out
+keep theirs. Move (`fileops/MediaMove.kt`) lets Android move the file in place on the same storage;
+to another card or drive it copies, checks the bytes, the date and the marks, and leaves the photo
+where it was if any of them would be lost.
+
 **Metadata-clean sharing** (`CleanShareExporter`) makes copies with common EXIF stripped, so
 sharing a photo does not silently share where it was taken.
 

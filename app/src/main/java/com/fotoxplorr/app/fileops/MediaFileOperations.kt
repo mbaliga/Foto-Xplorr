@@ -2,18 +2,27 @@ package com.fotoxplorr.app.fileops
 
 import android.app.RecoverableSecurityException
 import android.content.ContentResolver
+import android.content.ContentUris
 import android.content.ContentValues
 import android.content.Context
 import android.net.Uri
 import android.os.Build
+import android.provider.DocumentsContract
 import android.provider.MediaStore
 import androidx.documentfile.provider.DocumentFile
+import com.fotoxplorr.app.editor.ResolverOriginal
 import com.fotoxplorr.app.media.MediaAsset
+import com.fotoxplorr.app.media.uriForLocationRead
+import com.fotoxplorr.core.model.MediaId
 import com.fotoxplorr.core.organize.BulkRenamePlanner
 import com.fotoxplorr.core.organize.RenameSubject
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 import java.io.IOException
+import java.io.InputStream
+import java.io.OutputStream
 
 /**
  * The result of one [MediaFileOperations.renameBatch] call, asset by asset.
@@ -50,9 +59,8 @@ class MediaFileOperations(context: Context) {
 
             buildList {
                 items.forEachIndexed { index, asset ->
-                    val name = destination.availableName(asset.displayName.ifBlank { fallbackName(asset) })
-                    val target = destination.createFile(asset.mimeType.ifBlank { "application/octet-stream" }, name)
-                        ?: throw IOException("Could not create $name")
+                    val target = destination.newFile(asset)
+                    val name = target.name ?: asset.displayName
                     try {
                         resolver.openInputStream(asset.contentUri)?.use { input ->
                             resolver.openOutputStream(target.uri, "w")?.use { output ->
@@ -63,12 +71,169 @@ class MediaFileOperations(context: Context) {
                         add(target.uri)
                     } catch (error: Throwable) {
                         target.delete()
-                        throw error
+                        // The copies already made stay, so the message has to say that they exist.
+                        if (index == 0 || error is CancellationException) throw error
+                        throw IllegalStateException(
+                            "Copied $index of ${items.size} items, then ${asset.displayName} could not be copied.",
+                            error,
+                        )
                     }
                     onProgress(index + 1, items.size)
                 }
             }
         }
+    }
+
+    /** Works out how each of [items] can get to [treeUri]; see [MovePlan]. Changes nothing. */
+    internal suspend fun planMove(treeUri: Uri, items: List<MediaAsset>): MovePlan = withContext(Dispatchers.IO) {
+        val folder = moveFolderOf(treeUri.authority, DocumentsContract.getTreeDocumentId(treeUri))
+        val inPlace = mutableListOf<MediaAsset>()
+        val byCopy = mutableListOf<MediaAsset>()
+        val alreadyThere = mutableListOf<MediaAsset>()
+        items.forEach { asset ->
+            val row = rowOf(asset.id)
+            when {
+                folder == null || row == null -> byCopy += asset
+                row.isIn(folder) -> alreadyThere += asset
+                row.volumeName.equals(folder.volumeName, ignoreCase = true) &&
+                    folder.takesInPlace(asset.contentUriString) -> inPlace += asset
+                else -> byCopy += asset
+            }
+        }
+        MovePlan(treeUri, folder, inPlace, byCopy, alreadyThere)
+    }
+
+    /**
+     * Carries out [plan], which needs write access to its [MovePlan.inPlace] files first. Deletes no
+     * original: the caller asks Android to trash what ends up in [MoveReport.copied].
+     */
+    internal suspend fun move(
+        plan: MovePlan,
+        marks: MoveMarks,
+        report: MoveReport,
+        onProgress: (completed: Int, total: Int) -> Unit = { _, _ -> },
+    ): Unit = withContext(Dispatchers.IO) {
+        val byCopy = plan.byCopy.toMutableList()
+        fun advance() = onProgress(report.moved.size + report.copied.size + report.left.size, plan.total)
+
+        plan.inPlace.forEach { asset ->
+            ensureActive()
+            val folder = checkNotNull(plan.folder)
+            when (moveInPlace(asset, folder)) {
+                InPlaceMove.MOVED -> report.moved += asset
+                InPlaceMove.NOT_MOVED -> byCopy += asset
+                InPlaceMove.UNSURE -> report.left += asset to MoveReason.NOT_CONFIRMED
+            }
+            advance()
+        }
+        if (byCopy.isEmpty()) return@withContext
+
+        // The copy keeps the location saved in the photo, so it may only go to this device's own
+        // storage, a card or a drive, never through another app's (docs/TRAPS.md #31).
+        if (plan.tree.authority != DEVICE_STORAGE_AUTHORITY) {
+            byCopy.forEach { report.left += it to MoveReason.OTHER_APP }
+            return@withContext
+        }
+        val destination = DocumentFile.fromTreeUri(appContext, plan.tree)?.takeIf { it.isDirectory && it.canWrite() }
+        if (destination == null) {
+            byCopy.forEach { report.left += it to MoveReason.NOT_WRITABLE }
+            return@withContext
+        }
+        val io = ResolverMoveIo(destination, marks)
+        var lookups = LIBRARY_LOOKUPS
+        byCopy.forEach { asset ->
+            ensureActive()
+            when (val result = copyForMove(asset, io, lookups)) {
+                is CopyForMove.Ready -> {
+                    report.copied += asset
+                    result.copyId?.let { report.copyIds += it }
+                    // A folder the library does not list: do not wait as long for every other photo.
+                    if (result.copyId == null) lookups = LIBRARY_LOOKUPS_AGAIN
+                }
+                is CopyForMove.Left -> {
+                    report.left += asset to result.reason
+                    result.copyId?.let { report.discardedIds += it }
+                }
+            }
+            advance()
+        }
+    }
+
+    private enum class InPlaceMove { MOVED, NOT_MOVED, UNSURE }
+
+    /**
+     * Has Android move [asset]'s file, the way [rename] has it renamed: the row, and so everything
+     * filed under its id, stays. The row is read back rather than the call trusted.
+     */
+    private fun moveInPlace(asset: MediaAsset, folder: MoveFolder): InPlaceMove {
+        val before = rowOf(asset.id) ?: return InPlaceMove.UNSURE
+        runCatching {
+            val values = ContentValues(1).apply { put(MediaStore.MediaColumns.RELATIVE_PATH, folder.relativePath + "/") }
+            resolver.update(asset.contentUri, values, null, null)
+        }
+        val after = rowOf(asset.id) ?: return InPlaceMove.UNSURE
+        return when {
+            after.isIn(folder) -> InPlaceMove.MOVED
+            after.relativePath == before.relativePath -> InPlaceMove.NOT_MOVED
+            else -> InPlaceMove.UNSURE
+        }
+    }
+
+    /** What MediaStore says about [id] now; null when it has no such row or could not be read. */
+    private fun rowOf(id: MediaId): MediaRow? {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) return null
+        val uri = ContentUris.withAppendedId(MediaStore.Files.getContentUri(MediaStore.VOLUME_EXTERNAL), id.value)
+        return runCatching {
+            resolver.query(uri, ROW_COLUMNS, null, null, null)?.use { cursor ->
+                if (!cursor.moveToFirst()) return@use null
+                MediaRow(
+                    volumeName = cursor.getString(0).orEmpty(),
+                    relativePath = cursor.getString(1).orEmpty(),
+                    sizeBytes = cursor.getLong(2),
+                    dateTakenMillis = cursor.getLong(3),
+                    dateModifiedSeconds = cursor.getLong(4),
+                )
+            }
+        }.getOrNull()
+    }
+
+    /** [copyForMove]'s view of the real library and the chosen folder. */
+    private inner class ResolverMoveIo(
+        private val destination: DocumentFile,
+        marks: MoveMarks,
+    ) : MoveCopyIo, MoveMarks by marks {
+        // The unredacted original (docs/TRAPS.md #31): the bytes go to a file of the person's own on
+        // this device's storage, in place of the original, and into byte comparisons.
+        override fun openOriginal(asset: MediaAsset): InputStream =
+            ResolverOriginal(appContext, asset).openForRead() ?: throw MoveStopped(
+                if (appContext.uriForLocationRead(asset.contentUri).original) MoveReason.NOT_COPIED else MoveReason.LOCATION,
+            )
+
+        override fun rowOf(id: MediaId): MediaRow? = this@MediaFileOperations.rowOf(id)
+
+        override fun create(asset: MediaAsset): MoveCopy = DocumentCopy(destination.newFile(asset))
+
+        override fun libraryIdOf(copy: MoveCopy): MediaId? {
+            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) return null
+            val document = (copy as? DocumentCopy)?.file ?: return null
+            return runCatching {
+                MediaStore.getMediaUri(appContext, document.uri)?.let { MediaId(ContentUris.parseId(it)) }
+            }.getOrNull()
+        }
+    }
+
+    private inner class DocumentCopy(val file: DocumentFile) : MoveCopy {
+        override fun openForWrite(): OutputStream? = resolver.openOutputStream(file.uri, "w")
+        override fun openForRead(): InputStream? = resolver.openInputStream(file.uri)
+        override fun delete() {
+            runCatching { file.delete() }
+        }
+    }
+
+    private fun DocumentFile.newFile(asset: MediaAsset): DocumentFile {
+        val name = availableName(asset.displayName.ifBlank { fallbackName(asset) })
+        return createFile(asset.mimeType.ifBlank { "application/octet-stream" }, name)
+            ?: throw IOException("Could not create $name")
     }
 
     suspend fun rename(asset: MediaAsset, requestedName: String): Result<String> = withContext(Dispatchers.IO) {
@@ -232,5 +397,17 @@ class MediaFileOperations(context: Context) {
         const val DEFAULT_BUFFER_SIZE = 128 * 1024
         const val MAX_DISPLAY_NAME_LENGTH = 240
         const val MAX_DUPLICATE_ATTEMPTS = 10_000
+
+        /** About five seconds for the first photo, half a second once a folder proved to be unlisted. */
+        const val LIBRARY_LOOKUPS = 20
+        const val LIBRARY_LOOKUPS_AGAIN = 3
+
+        val ROW_COLUMNS = arrayOf(
+            MediaStore.MediaColumns.VOLUME_NAME,
+            MediaStore.MediaColumns.RELATIVE_PATH,
+            MediaStore.MediaColumns.SIZE,
+            MediaStore.Images.ImageColumns.DATE_TAKEN,
+            MediaStore.MediaColumns.DATE_MODIFIED,
+        )
     }
 }

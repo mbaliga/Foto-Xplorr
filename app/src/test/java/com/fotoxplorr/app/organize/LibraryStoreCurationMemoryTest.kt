@@ -175,7 +175,7 @@ class LibraryStoreCurationMemoryTest {
         library.setCaption(gone, "")
         library.addAutoTags(kept, setOf("sky"))
 
-        library.removeMissingMedia(setOf(kept))
+        library.removeMedia(setOf(gone))
 
         val state = library.observe().value
         assertTrue(state.rejectedAutoTagsFor(gone).isEmpty())

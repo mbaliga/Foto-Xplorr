@@ -2,8 +2,10 @@ package com.fotoxplorr.app.media
 
 import android.provider.MediaStore
 import com.fotoxplorr.core.formats.SVG_MIME_TYPE
+import com.fotoxplorr.core.model.MediaId
 import com.fotoxplorr.core.organize.ScanPlan
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -57,5 +59,14 @@ class AndroidMediaStoreScannerSelectionTest {
         val query = buildSelection(ScanPlan.Full)
         assertEquals(SVG_MIME_TYPE, query.args[2])
         assertEquals("%.svg", query.args[3])
+    }
+
+    @Test
+    fun `named items are read whatever their date`() {
+        val query = buildItemSelection(listOf(MediaId(5), MediaId(8)))
+
+        assertFalse("an old photo must be found too", MediaStore.MediaColumns.DATE_MODIFIED in query.clause)
+        assertTrue(query.clause.endsWith("AND ${MediaStore.MediaColumns._ID} IN (?,?)"))
+        assertEquals(buildSelection(ScanPlan.Full).args + listOf("5", "8"), query.args)
     }
 }

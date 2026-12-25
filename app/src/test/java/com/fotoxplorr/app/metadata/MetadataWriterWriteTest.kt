@@ -24,7 +24,8 @@ import org.robolectric.annotation.GraphicsMode
  * all) and staging-cleanup on a failure that happens after the temp file exists but before the
  * final write-back.
  *
- * What this file does NOT cover: an end-to-end successful write that lands in the original
+ * A write that lands, and every way the last write can fail, are in [MetadataSafetyCopyTest], over a
+ * stand-in provider. What this file does NOT cover: an end-to-end successful write that lands in the original
  * MediaStore row. Confirmed empirically, not assumed -- [ShadowContentResolver.registerInputStreamSupplier]
  * (the fixture [share.SharePreparerTest]/[share.ZipExporterTest] already use for a READ-only fake)
  * makes `openInputStream` on a fabricated `content://media/...` uri work, including through

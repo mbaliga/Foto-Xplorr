@@ -126,8 +126,7 @@ class GeoMetadataRepository(context: Context) {
     /**
      * Puts back hand-placed pins from an encrypted backup. Additive: a photo that already has a
      * hand-placed pin keeps it, and a pin outside the globe is refused. Returns how many were
-     * written. The caller should wait until the catalogue lists these photos, because [pruneTo]
-     * removes the rows of photos it does not know.
+     * written.
      */
     suspend fun importManualPins(pins: List<GeoMetadata>): Int = withContext(Dispatchers.IO) {
         mutex.withLock {
@@ -236,7 +235,9 @@ class GeoMetadataRepository(context: Context) {
     }
 
     /** Removes index rows for media no longer in the catalogue. [allCatalogueIds] must be every
-     * id currently known to the app, trashed included -- anything not in it is gone for good. */
+     * id currently known to the app, trashed included. A pin placed by hand is kept whatever the
+     * catalogue holds: a photo on a memory card that is out is not listed either, and the pin,
+     * unlike the rest of the index, cannot be read from the file again. */
     suspend fun pruneTo(allCatalogueIds: Set<MediaId>) = withContext(Dispatchers.IO) {
         mutex.withLock {
             val removed = helper.pruneTo(allCatalogueIds)
@@ -512,7 +513,7 @@ private class GeoOpenHelper(context: Context) : SQLiteOpenHelper(
 
     /** Deletes rows for ids not in [allCatalogueIds], returning the ids actually removed. */
     fun pruneTo(allCatalogueIds: Set<MediaId>): Set<MediaId> {
-        val toRemove = readIndexedIds() - allCatalogueIds
+        val toRemove = readIndexedIds() - allCatalogueIds - readManual().mapTo(HashSet()) { it.mediaId }
         if (toRemove.isEmpty()) return emptySet()
         writableDatabase.inTransaction { db ->
             toRemove.chunked(PRUNE_CHUNK_SIZE).forEach { chunk ->

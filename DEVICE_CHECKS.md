@@ -13,7 +13,10 @@ photos you can afford to lose. The long lists behind these are in `docs/device-t
    the phone.
 5. **Edit and save a copy.** Crop and change light on a photo, save a copy. The copy looks right and the original is unchanged.
 6. **Replace the original.** On a copied photo, choose Replace the original. Android asks first, and the photo is replaced.
-7. **Trash and restore.** Trash a photo, find it in Trash, restore it. It returns with its favourite and tags.
+   Then give it a caption and a rating in its details: both are still there after closing and reopening it.
+7. **Trash, restore, rename, move.** Trash a photo from last year: it leaves Photos and is in Trash at once. Restore it: it
+   returns with its favourite and tags. Rename it: the new name shows at once. Then move a screenshot with a tag to another
+   folder under Pictures: it keeps its date and tag, and nothing goes to the trash.
 8. **Archive.** Archive a favourite video that is also in a collection. It leaves Photos, Videos, Favourites and the collection
    and shows only in Discover, Archive. Unarchive it and it is back everywhere.
 9. **Select many and preview.** Hold a photo and select several: the black tab, the count bar and the red bin match your

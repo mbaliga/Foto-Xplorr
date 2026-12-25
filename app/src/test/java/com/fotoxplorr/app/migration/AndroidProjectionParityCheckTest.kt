@@ -98,7 +98,7 @@ class AndroidProjectionParityCheckTest {
             Base64.encodeToString("sunset".toByteArray(Charsets.UTF_8), Base64.NO_WRAP or Base64.URL_SAFE)
         storePreferences(store).edit()
             .putStringSet(strayKey, setOf("2", "5")).commit()
-        store.removeMissingMedia(library.mapTo(linkedSetOf()) { it.id })
+        store.removeMedia(setOf(MediaId(123_456)))
         assertTrue(PrivateFolderStore(context).protect(vaultKey, "secret-pw".toCharArray()).isSuccess)
         RecognitionStore(context).upsert(
             listOf(

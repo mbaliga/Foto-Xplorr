@@ -9,6 +9,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.fotoxplorr.app.editor.OverwriteException
 import com.fotoxplorr.app.editor.quotedPhotoName
+import com.fotoxplorr.app.fileops.MovePlan
 import com.fotoxplorr.app.jobs.JobRunner
 import com.fotoxplorr.app.jobs.JobRunnerRegistry
 import com.fotoxplorr.app.media.MediaAsset
@@ -326,6 +327,10 @@ class AppStateViewModel(private val savedStateHandle: SavedStateHandle) : ViewMo
 
     var pendingOperation: PendingMediaOperation? by mutableStateOf(null)
     var pendingOperationIds: Set<MediaId> by mutableStateOf(emptySet())
+
+    /** True while the trash request on screen is the last step of a move by copying. */
+    var pendingTrashEndsMove: Boolean by mutableStateOf(false)
+    internal var pendingMove: MovePlan? by mutableStateOf(null)
     var pendingTreeOperation: PendingTreeOperation? by mutableStateOf(null)
     var pendingTreeItems: List<MediaAsset> by mutableStateOf(emptyList())
     var pendingRenameAsset: MediaAsset? by mutableStateOf(null)

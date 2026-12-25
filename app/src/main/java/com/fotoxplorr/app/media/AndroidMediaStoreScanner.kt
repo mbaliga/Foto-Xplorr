@@ -17,10 +17,11 @@ import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.withContext
 
 class AndroidMediaStoreScanner(
     private val resolver: ContentResolver,
-) : MediaScanner {
+) : MediaScanner, MediaItemReader {
 
     override fun scan(plan: ScanPlan): Flow<ScanEvent> = flow {
         emit(ScanEvent.Started(SOURCE_NAME))
@@ -61,9 +62,26 @@ class AndroidMediaStoreScanner(
         }
     }.flowOn(Dispatchers.IO)
 
-    private fun queryMedia(plan: ScanPlan): Cursor? {
+    override suspend fun readItems(ids: Set<MediaId>): List<MediaAsset>? = withContext(Dispatchers.IO) {
+        try {
+            ids.chunked(MAX_ITEMS_PER_QUERY).flatMap { chunk ->
+                val cursor = queryMedia(buildItemSelection(chunk)) ?: return@withContext null
+                cursor.use {
+                    val columns = CursorColumns(it)
+                    buildList { while (it.moveToNext()) add(columns.toAsset(it)) }
+                }
+            }
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (error: Exception) {
+            null
+        }
+    }
+
+    private fun queryMedia(plan: ScanPlan): Cursor? = queryMedia(buildSelection(plan))
+
+    private fun queryMedia(query: SelectionQuery): Cursor? {
         val collection = MediaStore.Files.getContentUri(MediaStore.VOLUME_EXTERNAL)
-        val query = buildSelection(plan)
         val sortOrder = "${MediaStore.Images.ImageColumns.DATE_TAKEN} DESC, ${MediaStore.MediaColumns.DATE_MODIFIED} DESC"
 
         return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
@@ -162,6 +180,9 @@ class AndroidMediaStoreScanner(
     private companion object {
         const val SOURCE_NAME = "MediaStore.Files(images+videos)"
         const val PROGRESS_INTERVAL = 64
+
+        /** Well under SQLite's limit on bound arguments. */
+        const val MAX_ITEMS_PER_QUERY = 500
     }
 }
 
@@ -218,6 +239,15 @@ internal fun buildSelection(plan: ScanPlan): SelectionQuery {
         is ScanPlan.Delta -> baseArgs + plan.sinceSeconds.toString()
     }
     return SelectionQuery(clause, args)
+}
+
+/** [buildSelection]'s full pass narrowed to [ids], whenever they were last modified. */
+internal fun buildItemSelection(ids: Collection<MediaId>): SelectionQuery {
+    val everything = buildSelection(ScanPlan.Full)
+    return SelectionQuery(
+        clause = "${everything.clause} AND ${MediaStore.MediaColumns._ID} IN (${ids.joinToString(",") { "?" }})",
+        args = everything.args + ids.map { it.value.toString() },
+    )
 }
 
 private fun Cursor.stringOrNull(index: Int): String? =

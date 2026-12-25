@@ -48,7 +48,8 @@ private val FALLBACK_RELATIVE_PATH = mapOf(
 private val IMAGE_ALLOWED_TOP_FOLDERS = setOf("DCIM", "Pictures")
 private val VIDEO_ALLOWED_TOP_FOLDERS = setOf("DCIM", "Movies", "Pictures")
 
-private fun allowedTopFolders(kind: MediaKind): Set<String> = when (kind) {
+/** The top-level folders Android lets an item of [kind] live in. */
+internal fun allowedTopFolders(kind: MediaKind): Set<String> = when (kind) {
     MediaKind.IMAGE -> IMAGE_ALLOWED_TOP_FOLDERS
     MediaKind.VIDEO -> VIDEO_ALLOWED_TOP_FOLDERS
 }

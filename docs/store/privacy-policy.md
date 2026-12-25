@@ -55,13 +55,13 @@ the gallery.
 ## Editing and metadata
 
 The editor changes pixels and writes standard photo metadata (EXIF/XMP: rating,
-creator, copyright, keywords, location) into files at your request. Saving a copy
+creator, copyright, keywords, location) into JPEG, PNG and WebP files at your request. Saving a copy
 or exporting always creates a new file; replacing the original happens only when
 you choose "Replace the original" and confirm Android's own permission prompt for
 that specific file. Saving to a destination you choose ("Save to…") removes the photo's
 location from the file. None of this leaves your device.
 
-While a replacement is being written, the app keeps a copy of that one original in
+While a replacement, or a change to a photo's details, is being written, the app keeps a copy of that one original in
 its own private storage so it can put the photo back if the write fails. The copy is
 deleted once the new file has been checked. If the app is closed or stopped part-way
 through, the copy is kept and the next start tells you which photo it belongs to and

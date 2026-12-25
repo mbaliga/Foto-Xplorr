@@ -26,15 +26,17 @@ EDIT
   replace the original behind Android's own confirmation. Replacing is refused when
   it would lose something, such as an animation, HDR or a motion photo's video.
 • Videos: trim, speed, rotate, mirror, mute, crop, colour filters, convert to MP4.
-• Read and write EXIF and XMP: rating, creator, copyright, keywords, location.
+• Edit EXIF and XMP in JPEG, PNG and WebP photos: rating, creator, copyright, keywords,
+  location. HEIC, RAW and videos are read, not written.
 
 ORGANISE, REVERSIBLY
 • Favourites, an archive, a sensitive flag and your own tags.
 • Recognition of pets, people and identity documents, worked out on your phone. Name
   people, merge them or hide them.
 • Collections that group media without moving the files.
-• Bulk selection, sharing and moving, with visible progress. A move copies first, then
-  asks Android to put the original in the trash. Trash needs Android 11 or newer.
+• Bulk selection, sharing and moving, with visible progress. A moved photo keeps its
+  date, location, tags and other marks, or stays where it is and Fotoz says why. Moving
+  and trash need Android 11 or newer.
 • Lock folders with a password inside Fotoz. This hides them in the app; it does not
   encrypt the files.
 
