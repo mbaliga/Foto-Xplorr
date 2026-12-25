@@ -98,7 +98,7 @@ class AndroidProjectionParityCheckTest {
             Base64.encodeToString("sunset".toByteArray(Charsets.UTF_8), Base64.NO_WRAP or Base64.URL_SAFE)
         storePreferences(store).edit()
             .putStringSet(strayKey, setOf("2", "5")).commit()
-        store.removeMissingMedia(library.mapTo(linkedSetOf()) { it.id })
+        store.removeMedia(setOf(MediaId(123_456)))
         assertTrue(PrivateFolderStore(context).protect(vaultKey, "secret-pw".toCharArray()).isSuccess)
         RecognitionStore(context).upsert(
             listOf(
@@ -132,8 +132,8 @@ class AndroidProjectionParityCheckTest {
         // counts 4, the MediaStore-only favourite.
         assertTrue(old.getValue("smart:FAVORITES").startsWith("2:"))
         assertTrue(old.getValue("unlocked/smart:FAVORITES").startsWith("3:"))
-        // 5 carries the stray auto-tag, so only 4, 6 and 7 are untagged.
-        assertTrue(old.getValue("smart:UNTAGGED").startsWith("3:"))
+        // 5 carries the stray auto-tag and 7 is archived, so only 4 and 6 are untagged.
+        assertTrue(old.getValue("smart:UNTAGGED").startsWith("2:"))
     }
 
     @Test

@@ -43,6 +43,7 @@ import com.fotoxplorr.app.media.MediaAsset
 import com.fotoxplorr.app.shell.AppStateViewModel
 import com.fotoxplorr.app.ui.RoomStyle
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -264,7 +265,9 @@ internal fun PaletteBuilderScreen(
         readError = null
         readProgress = 0f
         val host = newHost()
-        readJob = scope.launch {
+        // Stored before it starts: a read that ends at once (a protected photo) clears readJob, and storing the
+        // finished job after that would leave the page "reading" for good. The outcome is applied on the main thread.
+        val job = scope.launch(Dispatchers.Main.immediate, CoroutineStart.LAZY) {
             val outcome = withContext(Dispatchers.Default) { PhotoPalettes.build(chosen, host) { readProgress = it } }
             readJob = null
             when (outcome) {
@@ -272,6 +275,8 @@ internal fun PaletteBuilderScreen(
                 is PhotoPaletteResult.Failed -> readError = outcome.message
             }
         }
+        readJob = job
+        job.start()
     }
 
     fun startFromColour() {
@@ -340,7 +345,7 @@ internal fun PaletteBuilderScreen(
         }
         val host = newHost()
         preview = PreviewState.Running
-        previewJob = scope.launch {
+        val job = scope.launch(Dispatchers.Main.immediate, CoroutineStart.LAZY) {
             val made = withContext(Dispatchers.Default) { RecolourPreview.make(asset, key.colours, key.settings, host) }
             preview = when (made) {
                 is PreviewResult.Ready -> PreviewState.Ready(key, made.bitmap)
@@ -348,6 +353,8 @@ internal fun PaletteBuilderScreen(
             }
             previewJob = null
         }
+        previewJob = job
+        job.start()
     }
 
     fun startCopy() {

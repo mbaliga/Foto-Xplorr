@@ -267,6 +267,30 @@ class GalleryProjectionV2Test {
         assertEquals(listOf(video), videos)
     }
 
+    @Test
+    fun `an archived item shows in the Archived album and in no other smart album but Trash`() {
+        // One item that would qualify for every album, archived; the same item trashed as well.
+        val video = asset(1, 100, mime = "video/mp4", name = "screenshot.mp4", size = 50L * 1024 * 1024)
+        val twin = asset(2, 200, mime = "video/mp4", name = "screenshot.mp4", size = 50L * 1024 * 1024)
+        fun albumsHolding(item: MediaAsset): Set<SmartAlbum> = SmartAlbum.entries.filterTo(mutableSetOf()) { album ->
+            item in smartAlbumAssets(
+                smartAlbum = album,
+                assets = listOf(item, twin),
+                favoriteIds = setOf(item.id),
+                sensitiveIds = setOf(item.id),
+                archivedIds = setOf(item.id),
+                tagsByMediaId = emptyMap(),
+                lockedFolders = emptySet(),
+                unlockedFolders = emptySet(),
+                preferences = preferences,
+                animatedIds = setOf(item.id),
+                nowMillis = 1_000_000,
+            )
+        }
+        assertEquals(setOf(SmartAlbum.ARCHIVED), albumsHolding(video))
+        assertEquals(setOf(SmartAlbum.TRASH), albumsHolding(video.copy(isTrashed = true)))
+    }
+
     private fun smart(
         album: SmartAlbum,
         assets: List<MediaAsset>,

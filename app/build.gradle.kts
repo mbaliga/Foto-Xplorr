@@ -18,8 +18,8 @@ android {
         applicationId = "com.fotoxplorr.app"
         minSdk = 26
         targetSdk = 36
-        versionCode = 4
-        versionName = "0.4.0-pro-media"
+        versionCode = 5
+        versionName = "0.5.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
@@ -254,7 +254,7 @@ dependencies {
     // chunked with a final-segment flag) seals the pack and manifest files. Used through ONE
     // small interface (backup/ChunkedAead.kt), so it can be swapped for plain JCA without
     // touching the format. Pure JVM code, no network or Play Services dependency. 1.22.0 bundles a
-    // relocated protobuf, so it does not meet mediapipe's protobuf-javalite 4.26.1.
+    // relocated protobuf, so it does not meet mediapipe's protobuf-javalite.
     implementation("com.google.crypto.tink:tink-android:1.22.0")
     // HEIC export
     implementation("androidx.heifwriter:heifwriter:1.0.0")
@@ -289,6 +289,9 @@ dependencies {
 
     // On-device image embeddings. The model is installed into app-private storage on demand.
     implementation("com.google.mediapipe:tasks-vision:0.10.35")
+    // MediaPipe asks for 4.26.1, where a crafted message can overflow the stack (CVE-2024-7254).
+    // 4.27.5 is the nearest version with the fix.
+    constraints { implementation("com.google.protobuf:protobuf-javalite:4.27.5") }
 
     // On-device recognition for the Pets / People / Identity destinations. These are the
     // *bundled* ML Kit artifacts on purpose: they ship their models inside the APK, so they

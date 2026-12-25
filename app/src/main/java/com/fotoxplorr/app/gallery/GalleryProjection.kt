@@ -189,19 +189,22 @@ fun smartAlbumAssets(
 ): List<MediaAsset> {
     val privacyVisible = assets.filter { it.isPrivacyVisible(lockedFolders, unlockedFolders) }
     val nonTrash = privacyVisible.filterNot { it.isTrashed }
-    val duplicateIds = duplicateCandidateIds(nonTrash)
+    // Owner decision 2 (24 Sep 2026): an archived item shows in the Archived album and nowhere else.
+    // Trash is the one exception, so something both archived and trashed can still be restored.
+    val shown = nonTrash.filterNot { it.id in archivedIds }
+    val duplicateIds = duplicateCandidateIds(shown)
     val scoped = when (smartAlbum) {
-        SmartAlbum.FAVORITES -> nonTrash.filter { it.id in favoriteIds }
-        SmartAlbum.RECENT -> nonTrash.filter { it.dateTakenMillis >= nowMillis - RECENT_WINDOW_MILLIS }
-        SmartAlbum.VIDEOS -> nonTrash.filter { it.isVideo }
-        SmartAlbum.SCREENSHOTS -> nonTrash.filter(MediaAsset::isScreenshot)
-        SmartAlbum.ANIMATED -> nonTrash.filter { it.id in animatedIds }
-        SmartAlbum.LARGE_FILES -> nonTrash.filter { it.sizeBytes >= LARGE_FILE_THRESHOLD_BYTES }
-        SmartAlbum.DUPLICATES -> nonTrash.filter { it.id in duplicateIds }
-        SmartAlbum.SENSITIVE -> nonTrash.filter { it.id in sensitiveIds }
+        SmartAlbum.FAVORITES -> shown.filter { it.id in favoriteIds }
+        SmartAlbum.RECENT -> shown.filter { it.dateTakenMillis >= nowMillis - RECENT_WINDOW_MILLIS }
+        SmartAlbum.VIDEOS -> shown.filter { it.isVideo }
+        SmartAlbum.SCREENSHOTS -> shown.filter(MediaAsset::isScreenshot)
+        SmartAlbum.ANIMATED -> shown.filter { it.id in animatedIds }
+        SmartAlbum.LARGE_FILES -> shown.filter { it.sizeBytes >= LARGE_FILE_THRESHOLD_BYTES }
+        SmartAlbum.DUPLICATES -> shown.filter { it.id in duplicateIds }
+        SmartAlbum.SENSITIVE -> shown.filter { it.id in sensitiveIds }
         SmartAlbum.ARCHIVED -> nonTrash.filter { it.id in archivedIds }
         SmartAlbum.TRASH -> privacyVisible.filter { it.isTrashed }
-        SmartAlbum.UNTAGGED -> nonTrash.filter { tagsByMediaId[it.id].isNullOrEmpty() }
+        SmartAlbum.UNTAGGED -> shown.filter { tagsByMediaId[it.id].isNullOrEmpty() }
     }
     return sortAssets(
         // "Show videos" hides videos from the PHOTO-flavoured views (Photos, an album, Recent,

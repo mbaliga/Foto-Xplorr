@@ -5,23 +5,28 @@
 | | |
 |---|---|
 | applicationId | `com.fotoxplorr.app` (the **offline** flavor — no `INTERNET` permission, no network library on the classpath, enforced at build time) |
-| Version at time of writing | `0.4.0-pro-media` (versionCode `4`) in `app/build.gradle.kts`. The next release's notes are `fastlane/.../changelogs/5.txt`, so the release must bump versionCode to `5` (and the versionName) before upload. |
+| Version at time of writing | `0.5.0` (versionCode `5`) in `app/build.gradle.kts`; its notes are `fastlane/.../changelogs/5.txt`. Every later upload needs a higher versionCode. |
+| Target API level | 36 (Android 16), the level Play has required of new apps and updates since 31 Aug 2026 |
+| File to upload | `fotoz-app-offline-release-signed.aab` from the "Signed release (Play upload)" workflow. Not the `connect` one. |
 | Category | **Photography** (the app is now a full photo/video editor and metadata tool, not just a browser — Tools remains defensible if the reviewer prefers it) |
 | Tags | gallery, photo editor, video editor, offline, local first, privacy |
 | Contact email | `fotoxplorr@asystemofcells.com` |
-| Website | `https://asystemofcells.com/fotoxplorr` |
-| Privacy policy | `https://asystemofcells.com/fotoxplorr/privacy` |
+| Website | `https://asystemofcells.com/fotoz` |
+| Privacy policy | `https://asystemofcells.com/fotoz/privacy` (the site's own route; there is no `/fotoxplorr` page) |
 
 > **Name settled: Fotoz.** The store title is "Fotoz: Gallery" (`fastlane/.../title.txt`),
 > and the listing text and privacy policy say Fotoz. The app was called Foto Xplorr until
-> October 2026; the repository name, the `com.fotoxplorr.app` applicationId, the contact
-> address and the hosted policy's URL deliberately keep the old name, because changing
-> any of them would orphan installs or links. The full description says "formerly Foto
+> October 2026; the repository name, the `com.fotoxplorr.app` applicationId and the contact
+> address keep the old name. **The applicationId is fixed for good by the first Play
+> upload**; the owner's other apps use `com.asoc.<name>`, so decide before that upload.
+> The app itself sends support mail to `fotoz@asystemofcells.com` (Settings, About):
+> make sure both addresses receive mail, or use one of them in both places. The full description says "formerly Foto
 > Xplorr" once so existing users can find it. (Some branch names elsewhere spell it "Foto
 > Xlorr" — typos, not a name.)
 >
 > **Two flavors, one listing.** This listing is for the **offline** flavor: no
-> network permission at all, nothing in Data safety to disclose. A separate
+> network permission at all, nothing in Data safety to disclose. The listing text
+> describes this build only. A separate
 > `connect` build (`com.fotoxplorr.app.connect`) adds an opt-in, bring-your-own-key
 > AI feature and a live map, and would need its own listing (or its own Data
 > safety answers) if it is ever published — do not submit its APK under this
@@ -31,15 +36,26 @@
 
 ### Photo and video permissions — the strictest part of Play policy
 Photo and video access is one of the most tightly policed permission families on
-Play, and the rules changed recently. Get this right first. **This release removes
-audio entirely**: `READ_MEDIA_AUDIO`, `FOREGROUND_SERVICE_MEDIA_PLAYBACK` and the
-media-playback service are gone from the manifest, so the permission declaration and
-the foreground-service declaration must be updated (see below) and the old audio
-answers must not be carried over from a previous submission.
+Play. Get this right first. There is no audio permission and no media-playback service.
+
+**Photo and video permissions declaration** (Play Console, App content). Suggested text:
+
+> Fotoz is a gallery app: its core purpose is to show, search, organise, edit and back up
+> all of the photos and videos on the device. It lists the whole library in a timeline,
+> albums and a map, finds duplicates across it, and is used in place of the phone's
+> built-in gallery. The system photo picker returns only items chosen one time, so it
+> cannot support any of this. The app also works with Android 14's "selected photos"
+> access. It has no network permission; photos never leave the device.
+
+**Location: approximate only, on purpose.** Google requires a declaration for
+`ACCESS_FINE_LOCATION`, justified by a core feature that approximate location cannot serve,
+from 27 January 2027 (Play Console Help, "Minimum Scope: Foreground Location Access and the
+Location Button", read 22 Dec 2026). An optional compass view is not that, so 0.5.0 asks for
+`ACCESS_COARSE_LOCATION` alone.
 
 The table is the offline flavor's **merged** manifest (`app/build/intermediates/
 merged_manifests/offlineDebug/...`), checked against `app/src/main/AndroidManifest.xml`
-on 21 Oct 2026 (the `CAMERA` row and its three optional camera features were added on 28 Oct 2026 and checked against the merged offlineDebug manifest then: no audio permission, no `INTERNET`). Re-check it against a fresh merged manifest before each submission.
+on 21 Oct 2026, again on 28 Oct 2026 for the `CAMERA` row, and edited on 22 Dec 2026 for location and the wake lock. Re-check it against a fresh merged manifest before each submission.
 
 | Permission | Why | Notes |
 |---|---|---|
@@ -48,11 +64,11 @@ on 21 Oct 2026 (the `CAMERA` row and its three optional camera features were add
 | `READ_EXTERNAL_STORAGE` | Legacy path. | Carries `android:maxSdkVersion="32"`. |
 | `WRITE_EXTERNAL_STORAGE` | Legacy path for saving an edit/conversion/metadata change. | Carries `android:maxSdkVersion="28"` — Android 9 and below only; every write on newer Android goes through per-file consent instead. |
 | `ACCESS_MEDIA_LOCATION` | Reads GPS embedded in the user's own photos, which Android 10+ otherwise redacts. | This, not `ACCESS_FINE_LOCATION`, is what the metadata/map features actually need — see below. |
-| `ACCESS_COARSE_LOCATION` / `ACCESS_FINE_LOCATION` | A real feature now: an optional on-device compass view orients using the device's current position while that screen is open. | Declared and used; disclose in Data safety as "approximate/precise location, used for App functionality, not shared." |
+| `ACCESS_COARSE_LOCATION` | An optional on-device compass view places photos around the device's approximate position while that screen is open. | Asked when that view is used, never at launch. No precise location. |
 | `CAMERA` | The optional Chroma ID tool reads a surface's colour from two small camera pictures (torch off, torch on), asked when the tool is opened and used only while it is on screen. Pictures stay in memory and are erased; nothing is saved or sent (ADR-017). | A regular runtime permission, no special declaration form. Declared with `camera.any`, `camera` and `camera.autofocus` all `required="false"`, so Play does not hide Fotoz from a phone with no camera. **No** microphone or audio permission: the reel maker's sound file comes from the system document picker. |
 | `POST_NOTIFICATIONS` | The progress notification for a conversion, export or copy/move. | Requested once on Android 13+, the first time such a job runs (not at launch, and not for any audio feature). |
 | `FOREGROUND_SERVICE`, `FOREGROUND_SERVICE_DATA_SYNC`, `FOREGROUND_SERVICE_MEDIA_PROCESSING` | `JobForegroundService` keeps a conversion/export/copy job alive and cancellable when the app is backgrounded. | Declared service types are `dataSync\|mediaProcessing` only. **The foreground-service declaration form must list data sync and media processing, and no longer media playback.** |
-| `WAKE_LOCK` | Contributed by the Media3 ExoPlayer library's own manifest, not requested by the app (no app code takes a wake lock; the screen stays on during playback through a window flag). | Standard for a video player. It is in the merged manifest, so the policy lists it. |
+| `WAKE_LOCK` | Held while an encrypted backup, or its check, runs, so it finishes with the screen off (released when it ends, six hours at most). The video player library declares it too. | A normal permission, no prompt and no form. |
 | `RECEIVE_BOOT_COMPLETED` | Lets a scheduled background organisation job survive a reboot. | Declared for this alone; no boot receiver runs other code. |
 
 The merged manifest also carries a build-internal signature permission
@@ -60,14 +76,13 @@ The merged manifest also carries a build-internal signature permission
 user-facing permission and needs no declaration.
 
 ### Data safety
-**No data collected. No data shared**, except the on-device use of location for the
-compass view, which Play's Data safety form still asks about even though nothing
-leaves the device.
+**No data collected. No data shared.** Play counts data as collected only when it is sent
+off the device, and this build cannot send anything. Location, photos and the camera are
+used on the device only, so none of them is ticked.
 
 | Question | Answer |
 |---|---|
 | Collect or share any user data? | **No** ("Photos and videos" and "Location" are used but not collected/transmitted — see below) |
-| Location used but not collected? | Yes — approximate/precise location, App functionality only, not shared, user cannot request deletion because nothing is retained |
 | Encrypted in transit? | N/A — no network permission |
 | Deletion? | Users can delete data in the app (uninstall removes everything the app stored) |
 
@@ -111,23 +126,20 @@ on ChromeOS.
 
 ## Pre-submit checklist
 
-- [ ] **Merge `Shared-Libraries-asoc` PR #17 first** (merge commit, not squash), then this
-      app's PR: the submodule pin `1f33d10` has to exist on that repo (TRAPS #2).
-- [ ] Bump `versionCode` to `5` (and `versionName`) in `app/build.gradle.kts` so it matches
-      `fastlane/.../changelogs/5.txt`, and update the "Version at time of writing" row above.
-- [ ] **Republish the hosted privacy policy** (`docs/store/privacy-policy.md`) in the same
-      release: it must say Fotoz and drop the audio permission and background playback.
-- [ ] Re-answer the **permissions declaration** and **foreground service** forms without
-      audio or media playback; re-check **Data safety** (still: no data collected or shared;
-      location used for the compass only, on device; the camera used by Chroma ID only, nothing kept
-      but colours, ADR-017). Republish the hosted privacy policy with its new camera and sound-file section.
+- [ ] Decide the applicationId (see the note at the top): the first upload fixes it.
+- [ ] **Check the hosted privacy page** says what `docs/store/privacy-policy.md` says. Changed
+      in 0.5.0: approximate location only, the wake lock for a backup, home-screen widgets.
+- [ ] Answer the **photo and video permissions** form (text above) and the **foreground
+      service** form: data sync (encrypted backup, copy to a folder) and media processing
+      (video conversion and export). Both forms ask for a short screen recording.
+- [ ] **Data safety**: no data collected, no data shared.
+- [ ] A personal developer account first needs a closed test with 12 testers for 14 days.
 - [ ] Screenshots from a **prepared photo library**, not your real one: the
       timeline grid, the editor mid-edit, the video editor, the full-screen viewer with
       metadata, the actions room's quick strip, plus a tablet shot. No Audio screens.
-- [ ] Confirm the built APK/AAB is the **offline** flavor (`assembleOfflineRelease`)
-      before uploading under this listing, and that its merged manifest matches the
-      permission table above (no `READ_MEDIA_AUDIO`, no `FOREGROUND_SERVICE_MEDIA_PLAYBACK`,
-      no `INTERNET`).
+- [ ] Confirm the AAB is the **offline** one before uploading under this listing, and that
+      its merged manifest matches the permission table above (no `INTERNET`, no
+      `ACCESS_FINE_LOCATION`, no audio permission).
 - [ ] Re-check this sheet's version/versionCode line against `app/build.gradle.kts`
       before each submission — it drifts every release.
 

@@ -12,7 +12,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.click
-import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -50,6 +50,8 @@ import org.robolectric.annotation.GraphicsMode
 @Config(sdk = [34], qualifiers = "w440dp-h956dp-xhdpi")
 class ViewerSlideshowBarTest {
 
+    // The v2 rule: the older one lets a coroutine come back on the worker it hopped to, so the viewer's quick file reads
+    // could recompose the screen from another thread while it was still being set up. On a phone they return to main.
     @get:Rule
     val compose = createComposeRule()
 

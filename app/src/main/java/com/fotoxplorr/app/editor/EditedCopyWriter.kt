@@ -9,7 +9,6 @@ import android.graphics.Canvas
 import android.graphics.Color
 import android.net.Uri
 import android.os.Build
-import android.os.ParcelFileDescriptor
 import android.provider.MediaStore
 import androidx.exifinterface.media.ExifInterface
 import androidx.heifwriter.HeifWriter
@@ -33,7 +32,6 @@ import java.io.ByteArrayInputStream
 import java.io.File
 import java.io.FileOutputStream
 import java.io.InputStream
-import java.io.OutputStream
 import java.io.SequenceInputStream
 
 /**
@@ -280,7 +278,7 @@ class EditedCopyWriter(context: Context) {
                     "Re-encoded file does not match the edited photo's dimensions"
                 }
 
-                val original = ResolverOriginal(source)
+                val original = ResolverOriginal(appContext, source)
                 // The safety copy lives in the app's persistent files, not the cache the system
                 // clears when storage is tight; it is deleted once the replace verifies.
                 val recoveryDir = OverwriteRecovery.dir(appContext)
@@ -311,34 +309,6 @@ class EditedCopyWriter(context: Context) {
                 tempFile.delete()
             }
         }
-    }
-
-    /**
-     * [source]'s file as [replaceWithRestore] reads and rewrites it. Reads go through
-     * [uriForLocationRead] so a backup or a read-back is the real bytes, and a view Android had
-     * redacted is refused (null) rather than returned: restoring a redacted backup would itself
-     * strip the location.
-     */
-    private inner class ResolverOriginal(private val source: MediaAsset) : OriginalFile {
-        override fun openForRead(): InputStream? {
-            val requested = appContext.uriForLocationRead(source.contentUri)
-            val (stream, unredacted) = openForLocationRead(requested, source.contentUri) { uri ->
-                appContext.contentResolver.openInputStream(uri)
-            } ?: return null
-            if (isRedactedView(Build.VERSION.SDK_INT, source.contentUri, readUnredacted = unredacted)) {
-                stream.close()
-                return null
-            }
-            return stream
-        }
-
-        override fun openForTruncatingWrite(): OutputStream? =
-            appContext.contentResolver.openFileDescriptor(source.contentUri, "wt")
-                ?.let { ParcelFileDescriptor.AutoCloseOutputStream(it) }
-
-        // Asked of the file itself: MediaStore's recorded size can lag behind another app's edit.
-        override fun currentSizeBytes(): Long =
-            appContext.contentResolver.openFileDescriptor(source.contentUri, "r")?.use { it.statSize } ?: -1L
     }
 
     /**

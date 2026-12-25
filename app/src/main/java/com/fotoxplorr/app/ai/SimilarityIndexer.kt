@@ -45,9 +45,9 @@ class SimilarityIndexer(
         model: LocalModelState.Ready,
     ): Result<Int> = withContext(Dispatchers.Default) {
         runCatching {
-            val imageAssets = assets.filterNot { it.isVideo || it.isTrashed }
-            // P0-12: every catalogue id, trashed included -- see RecognitionIndexer's own note;
-            // `missing` below still excludes trashed items.
+            // Owner decision 1 (24 Sep 2026): the trash is indexed like everything else, and only a
+            // permanent delete (which takes the id out of the catalogue) drops an index row.
+            val imageAssets = assets.filterNot { it.isVideo }
             repository.removeMissing(assets.mapTo(linkedSetOf()) { it.id })
             val missing = repository.missingAssets(imageAssets, model.sha256)
             val existing = imageAssets.size - missing.size

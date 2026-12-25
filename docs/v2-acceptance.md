@@ -35,7 +35,7 @@ This document is the implementation contract for the v2 Android release. A featu
 - Archive/unarchive without moving the source file.
 - Bulk selection, select-all and multi-item actions.
 - Copy to a user-selected Storage Access Framework folder with filename-conflict handling.
-- Safe move: copy successfully first, then request Android system-trash consent for the source.
+- Safe move: in place on the same storage; to other storage copy and check first, then request Android system-trash consent for the source. A photo that would lose its date, location or marks stays.
 - Rename through Android media-write consent where required.
 
 ## 4. Discovery and spatial exploration

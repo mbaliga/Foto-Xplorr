@@ -62,6 +62,7 @@ import com.fotoxplorr.app.backup.rememberMetadataBackup
 import com.fotoxplorr.app.curate.AutoCurationPass
 import com.fotoxplorr.app.editor.EditedCopyWriter
 import com.fotoxplorr.app.editor.EditorScreen
+import com.fotoxplorr.app.editor.OverwriteException
 import com.fotoxplorr.app.editor.OverwriteRecovery
 import com.fotoxplorr.app.editor.RecoveryEntry
 import com.fotoxplorr.app.editor.decodeRecoveryEntries
@@ -69,7 +70,11 @@ import com.fotoxplorr.app.editor.encodeRecoveryEntries
 import com.fotoxplorr.app.editor.recoveryNoticeMessage
 import com.fotoxplorr.app.editor.toRecoveryEntries
 import com.fotoxplorr.app.favorites.FavoriteStore
+import com.fotoxplorr.app.fileops.LibraryMarks
 import com.fotoxplorr.app.fileops.MediaFileOperations
+import com.fotoxplorr.app.fileops.MovePlan
+import com.fotoxplorr.app.fileops.MoveReport
+import com.fotoxplorr.app.fileops.leftInPlaceMessage
 import com.fotoxplorr.app.gallery.GalleryActions
 import com.fotoxplorr.app.gallery.PeopleActions
 import com.fotoxplorr.app.gallery.GalleryPreferences
@@ -85,6 +90,7 @@ import com.fotoxplorr.app.jobs.humanMessage
 import com.fotoxplorr.app.jobs.notificationPromptWasAnswered
 import com.fotoxplorr.app.jobs.shouldAskForJobNotifications
 import com.fotoxplorr.app.media.MediaAsset
+import com.fotoxplorr.app.media.MediaChange
 import com.fotoxplorr.app.metadata.GpsCoordinate
 import com.fotoxplorr.app.metadata.MetadataEdit
 import com.fotoxplorr.app.metadata.MetadataWriter
@@ -129,6 +135,10 @@ import com.fotoxplorr.app.videoeditor.VideoEditorScreen
 import com.fotoxplorr.app.viewer.ExternalViewerActivity
 import com.fotoxplorr.app.viewer.ViewerScreen
 import com.fotoxplorr.app.vision.colourVisionCopyAllowed
+import com.fotoxplorr.app.widget.FotozWidgets
+import com.fotoxplorr.app.widget.WidgetLaunch
+import com.fotoxplorr.app.widget.WidgetOpenRequest
+import com.fotoxplorr.app.widget.resolveWidgetOpen
 import com.fotoxplorr.core.model.MediaId
 import com.asystemofcells.crashrecovery.CrashRecovery
 import kotlinx.coroutines.Dispatchers
@@ -429,6 +439,41 @@ private fun FotoXplorrActivity.FotoXplorrApp(
         consumedOpenMediaIdExtra = true
     }
 
+    // A tap on a photo in a home-screen widget (docs/widgets.md). Same one-shot shape as the
+    // Open-with redirect above, with one difference that matters: a widget can be out of date, so
+    // the ids it carries are re-checked against the stores as they stand NOW, through the same
+    // home-screen rule the widget was drawn with (resolveWidgetOpen). A photo that has since been
+    // archived, flagged sensitive, moved into a protected folder or read as an identity document
+    // opens nothing; the app's home shows instead. The stores are read directly, not through the
+    // collected state above, whose first-frame values are the empty initial ones and would let such
+    // a photo through.
+    var consumedWidgetOpen by rememberSaveable { mutableStateOf(false) }
+    var widgetArmedForGeneration by remember { mutableIntStateOf(0) }
+    LaunchedEffect(incomingIntentGeneration) {
+        if (incomingIntentGeneration > widgetArmedForGeneration) {
+            widgetArmedForGeneration = incomingIntentGeneration
+            consumedWidgetOpen = false
+        }
+        if (consumedWidgetOpen) return@LaunchedEffect
+        consumedWidgetOpen = true
+        if (intent.action != WidgetLaunch.ACTION_OPEN_FROM_WIDGET) return@LaunchedEffect
+        val request = WidgetOpenRequest(
+            mediaId = intent.getLongExtra(WidgetLaunch.EXTRA_MEDIA_ID, WidgetLaunch.NO_MEDIA_ID),
+            runIds = intent.getLongArrayExtra(WidgetLaunch.EXTRA_RUN_IDS)?.toList().orEmpty(),
+        )
+        val open = resolveWidgetOpen(
+            request = request,
+            assets = repository.awaitLoaded(),
+            archivedIds = libraryStore.observe().value.archivedIds,
+            sensitiveIds = sensitiveStore.observe().value,
+            lockedFolders = privateFolderStore.observeLockedFolders().value,
+            identityIds = recognitionStore.identityDocumentIds(),
+        ) ?: return@LaunchedEffect
+        setViewerAssets(open.run)
+        selectedAssetId = open.selected.id
+        slideshowActive = false
+    }
+
     // Which video (if any) is mid-conversion, so the actions room can disable a second tap and
     // show "Converting..." rather than starting the same video through the pipeline twice.
     var convertingVideoId by viewModel::convertingVideoId
@@ -635,33 +680,45 @@ private fun FotoXplorrActivity.FotoXplorrApp(
     ) { result ->
         val completedOperation = pendingOperation
         val affectedIds = pendingOperationIds
+        val endsMove = viewModel.pendingTrashEndsMove
         pendingOperation = null
         pendingOperationIds = emptySet()
+        viewModel.pendingTrashEndsMove = false
 
         if (result.resultCode == Activity.RESULT_OK && affectedIds.isNotEmpty()) {
             setViewerAssets(viewerAssets.filterNot { it.id in affectedIds })
             if (selectedAssetId?.let(affectedIds::contains) == true) selectedAssetId = null
             slideshowActive = false
 
-            if (completedOperation == PendingMediaOperation.DELETE) {
-                favoriteStore.setFavorite(affectedIds, false)
-                sensitiveStore.setSensitive(affectedIds, false)
-                libraryStore.removeMissingMedia(assets.mapTo(linkedSetOf()) { it.id } - affectedIds)
+            val change = when (completedOperation) {
+                PendingMediaOperation.TRASH -> MediaChange.TRASHED
+                PendingMediaOperation.RESTORE -> MediaChange.RESTORED
+                PendingMediaOperation.DELETE -> MediaChange.DELETED
+                null -> MediaChange.EDITED
+            }
+            runtime.itemsChanged(affectedIds, change) { gone ->
+                favoriteStore.setFavorite(gone, false)
+                sensitiveStore.setSensitive(gone, false)
+                libraryStore.removeMedia(gone)
             }
 
             when (completedOperation) {
-                PendingMediaOperation.TRASH -> transientNotice = TransientNotice("Moved to Android's system trash.")
+                PendingMediaOperation.TRASH -> transientNotice = TransientNotice(
+                    if (endsMove) "Moved ${itemCount(affectedIds.size)}." else "Moved to Android's system trash.",
+                )
                 PendingMediaOperation.RESTORE -> transientNotice = TransientNotice("Restored from trash.")
                 PendingMediaOperation.DELETE -> transientNotice = TransientNotice("Permanently deleted.")
                 null -> Unit
             }
             runtime.requestScan(false)
+        } else if (affectedIds.isNotEmpty() && endsMove) {
+            userMessage = MOVE_LEFT_TWO_OF_EACH
         } else if (affectedIds.isNotEmpty()) {
             transientNotice = TransientNotice("Android cancelled the media operation.")
         }
     }
 
-    fun requestMediaOperation(items: List<MediaAsset>, operation: PendingMediaOperation) {
+    fun requestMediaOperation(items: List<MediaAsset>, operation: PendingMediaOperation, endsMove: Boolean = false) {
         if (items.isEmpty()) return
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) {
             userMessage = HelpCopy.Hint.TRASH_NEEDS_ANDROID_11
@@ -670,6 +727,7 @@ private fun FotoXplorrActivity.FotoXplorrApp(
         runCatching {
             pendingOperation = operation
             pendingOperationIds = items.mapTo(linkedSetOf()) { it.id }
+            viewModel.pendingTrashEndsMove = endsMove
             val uris = items.map { it.contentUri }
             val request = when (operation) {
                 PendingMediaOperation.TRASH -> MediaStore.createTrashRequest(contentResolver, uris, true)
@@ -680,7 +738,8 @@ private fun FotoXplorrActivity.FotoXplorrApp(
         }.onFailure { error ->
             pendingOperation = null
             pendingOperationIds = emptySet()
-            userMessage = humanMessage(error, "Unable to open Android's media confirmation.")
+            viewModel.pendingTrashEndsMove = false
+            userMessage = if (endsMove) MOVE_LEFT_TWO_OF_EACH else humanMessage(error, "Unable to open Android's media confirmation.")
         }
     }
 
@@ -693,7 +752,7 @@ private fun FotoXplorrActivity.FotoXplorrApp(
             pendingRenameName = null
             outcome.fold(
                 onSuccess = {
-                    runtime.requestScan(false)
+                    runtime.itemsChanged(setOf(asset.id), MediaChange.EDITED)
                     transientNotice = TransientNotice("Renamed to $it.")
                 },
                 onFailure = { error -> userMessage = humanMessage(error, "Android did not allow this file to be renamed.") },
@@ -741,7 +800,7 @@ private fun FotoXplorrActivity.FotoXplorrApp(
                     pendingRenameName = null
                     outcome.fold(
                         onSuccess = {
-                            runtime.requestScan(false)
+                            runtime.itemsChanged(setOf(asset.id), MediaChange.EDITED)
                             transientNotice = TransientNotice("Renamed to $it.")
                         },
                         onFailure = { renameError ->
@@ -773,6 +832,12 @@ private fun FotoXplorrActivity.FotoXplorrApp(
         if (nextAsset != null && nextEdit != null) requestMetadataWrite(nextAsset, nextEdit)
     }
 
+    fun reportMetadataFailure(error: Throwable) {
+        userMessage = humanMessage(error, "Android did not allow this file's metadata to be updated.")
+        // The photo could not be put back: offer its safety copy now, not at the next start.
+        if (error is OverwriteException.FailedAfterWrite && !error.restored) refreshRecoveryNotice()
+    }
+
     fun performPendingMetadataWrite() {
         val asset = pendingMetadataAsset ?: return
         val edit = pendingMetadataEdit ?: return
@@ -782,7 +847,7 @@ private fun FotoXplorrActivity.FotoXplorrApp(
             // InformationBlock shows) and the revision bump (so ViewerScreen's own EXIF/XMP cache
             // for THIS still-open photo re-reads immediately, rather than waiting on that scan).
             outcome.onSuccess { metadataRevision++; runtime.requestScan(false) }
-                .onFailure { error -> userMessage = humanMessage(error, "Android did not allow this file's metadata to be updated.") }
+                .onFailure(::reportMetadataFailure)
             finishMetadataWrite()
         }
     }
@@ -852,7 +917,7 @@ private fun FotoXplorrActivity.FotoXplorrApp(
                     )
                 } else {
                     outcome.onSuccess { metadataRevision++; runtime.requestScan(false) }
-                        .onFailure { failure -> userMessage = humanMessage(failure, "Android did not allow this file's metadata to be updated.") }
+                        .onFailure(::reportMetadataFailure)
                     finishMetadataWrite()
                 }
             }
@@ -1032,6 +1097,65 @@ private fun FotoXplorrActivity.FotoXplorrApp(
         }
     }
 
+    // Runs a planned move (see fileops/MediaMove.kt for the two ways). An original is only ever sent
+    // to the trash, through Android's own sheet, once its copy has been checked.
+    fun runMove(plan: MovePlan) {
+        viewModel.jobRunner.launch(title = "Moving ${itemCount(plan.total)}", kind = ActivityKind.MOVING) { onProgress ->
+            val report = MoveReport()
+            val marks = LibraryMarks(applicationContext, libraryStore, favoriteStore, sensitiveStore)
+            var finished = false
+            try {
+                fileOperations.move(plan, marks, report) { completed, total ->
+                    onProgress(if (total > 0) completed.toFloat() / total else null)
+                }
+                finished = true
+            } finally {
+                runtime.itemsChanged(report.moved.mapTo(linkedSetOf()) { it.id } + report.copyIds, MediaChange.EDITED)
+                runtime.itemsChanged(report.discardedIds, MediaChange.DELETED)
+                if (!finished && report.copied.isNotEmpty()) {
+                    userMessage = "The move was stopped. ${itemCount(report.copied.size)} had already been copied. " +
+                        "The originals are still where they were."
+                }
+            }
+            leftInPlaceMessage(report.left)?.let { userMessage = it }
+            if (report.copied.isNotEmpty()) requestMediaOperation(report.copied, PendingMediaOperation.TRASH, endsMove = true)
+            // Blank when Android's trash sheet, or the message about what stayed, says the rest.
+            Result.success(if (report.moved.isEmpty()) "" else "Moved ${itemCount(report.moved.size)}.")
+        }
+    }
+
+    val movePermissionLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.StartIntentSenderForResult(),
+    ) { result ->
+        val plan = viewModel.pendingMove
+        viewModel.pendingMove = null
+        if (plan == null) return@rememberLauncherForActivityResult
+        if (result.resultCode == Activity.RESULT_OK) {
+            runMove(plan)
+        } else {
+            transientNotice = TransientNotice("Android cancelled the move. Nothing was moved.")
+        }
+    }
+
+    fun startMove(treeUri: Uri, items: List<MediaAsset>) {
+        scope.launch {
+            val plan = fileOperations.planMove(treeUri, items)
+            when {
+                plan.total == 0 -> transientNotice = TransientNotice("Already in that folder.")
+                plan.inPlace.isEmpty() -> runMove(plan)
+                Build.VERSION.SDK_INT >= Build.VERSION_CODES.R -> runCatching {
+                    MediaStore.createWriteRequest(contentResolver, plan.inPlace.map { it.contentUri })
+                }.onSuccess { request ->
+                    viewModel.pendingMove = plan
+                    movePermissionLauncher.launch(IntentSenderRequest.Builder(request.intentSender).build())
+                }.onFailure { error ->
+                    userMessage = humanMessage(error, "Could not ask Android to move these.")
+                }
+                else -> userMessage = HelpCopy.Hint.TRASH_NEEDS_ANDROID_11
+            }
+        }
+    }
+
     val treeLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.OpenDocumentTree(),
     ) { treeUri ->
@@ -1048,30 +1172,17 @@ private fun FotoXplorrActivity.FotoXplorrApp(
             )
         }
 
-        val itemWord = "item${if (items.size == 1) "" else "s"}"
+        if (operation == PendingTreeOperation.MOVE) {
+            startMove(treeUri, items)
+            return@rememberLauncherForActivityResult
+        }
         viewModel.jobRunner.launch(
-            title = "${if (operation == PendingTreeOperation.MOVE) "Moving" else "Copying"} ${items.size} $itemWord",
-            kind = if (operation == PendingTreeOperation.MOVE) ActivityKind.MOVING else ActivityKind.COPYING,
+            title = "Copying ${itemCount(items.size)}",
+            kind = ActivityKind.COPYING,
         ) { onProgress ->
             fileOperations.copyToTree(treeUri, items) { completed, total ->
                 onProgress(if (total > 0) completed.toFloat() / total else null)
-            }.onSuccess {
-                if (operation == PendingTreeOperation.MOVE) {
-                    // One coherent flow instead of two stacked messages: the copy phase reports
-                    // nothing of its own (see the blank-string convention below) and the very
-                    // next thing on screen is Android's own trash consent sheet, whose own
-                    // mediaOperationLauncher callback is what actually says whether the move
-                    // finished -- "Moved to Android's system trash." or, honestly, that Android
-                    // declined it. Two notices for one action was the "garbled" feedback this
-                    // replaces.
-                    requestMediaOperation(items, PendingMediaOperation.TRASH)
-                }
-            }.map {
-                when (operation) {
-                    PendingTreeOperation.MOVE -> ""
-                    PendingTreeOperation.COPY -> "Copied ${items.size} $itemWord."
-                }
-            }
+            }.map { "Copied ${itemCount(items.size)}." }
         }
     }
 
@@ -1303,6 +1414,9 @@ private fun FotoXplorrActivity.FotoXplorrApp(
             // opens a photo expects to see what it found, not to see it tomorrow morning. The
             // pass is idempotent, so the background run doing this again costs nothing.
             AutoCurationPass(libraryStore).run(assets, recognitionStore.observe().value, lockedFolders)
+            // The Indexing widget's counts just moved, and any photo this pass read as an identity
+            // document must leave the picture widgets now, not after the usual short wait.
+            FotozWidgets.requestRefresh(applicationContext, urgent = true)
         }
     }
 
@@ -1728,6 +1842,7 @@ private fun FotoXplorrActivity.FotoXplorrApp(
                     onSetCullSidecars = galleryPreferences::setCullSidecars,
                     onSetLoopAnimations = galleryPreferences::setLoopAnimations,
                     onSetGridLongPress = galleryPreferences::setGridLongPress,
+                    onSetPeekMode = galleryPreferences::setPeekMode,
                     onSetShowFilmstrip = galleryPreferences::setShowFilmstrip,
                     onEditAsset = { asset ->
                         if (!viewModel.setEditingAsset(asset)) {
@@ -1759,9 +1874,14 @@ private fun FotoXplorrActivity.FotoXplorrApp(
                         treeLauncher.launch(null)
                     },
                     onMoveToFolder = { items ->
-                        pendingTreeOperation = PendingTreeOperation.MOVE
-                        pendingTreeItems = items
-                        treeLauncher.launch(null)
+                        // A move may end in the trash, so without one nothing is copied either.
+                        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) {
+                            userMessage = HelpCopy.Hint.TRASH_NEEDS_ANDROID_11
+                        } else {
+                            pendingTreeOperation = PendingTreeOperation.MOVE
+                            pendingTreeItems = items
+                            treeLauncher.launch(null)
+                        }
                     },
                     onRenameAsset = ::requestRename,
                     onMoveToTrash = { requestMediaOperation(it, PendingMediaOperation.TRASH) },
@@ -1851,7 +1971,9 @@ private fun requiredWriteStoragePermission(): Array<String> =
         emptyArray()
     }
 
-private fun mediaReadPermissions(): Array<String> = when {
+/** internal, not private: the home-screen widgets check the same grant before reading anything
+ * (`widget.hasMediaReadAccess`), so the two can never disagree about what "access" means. */
+internal fun mediaReadPermissions(): Array<String> = when {
     Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE -> arrayOf(
         Manifest.permission.READ_MEDIA_IMAGES,
         Manifest.permission.READ_MEDIA_VIDEO,
@@ -2076,6 +2198,12 @@ private fun OverwriteDeclinedBanner(
         }
     }
 }
+
+private fun itemCount(count: Int): String = if (count == 1) "1 item" else "$count items"
+
+/** Shown when a move copied its photos but Android's trash sheet for the originals was declined. */
+private const val MOVE_LEFT_TWO_OF_EACH =
+    "The copies are in the folder you chose. The originals were not put in the trash, so there are now two of each."
 
 /**
  * A random index other than [current], for a shuffled slideshow.

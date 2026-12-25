@@ -109,6 +109,16 @@ enum class SettingsTab(val label: String) {
     BACKGROUND("Background"),
     PRO("Pro"),
     ABOUT("About"),
+    ;
+
+    companion object {
+        /**
+         * The tabs a person sees. Pro is held back until there is something to sell: nothing is
+         * locked and no share carries a mark (owner decision 3, 24 Sep 2026), so an "Unlock Pro"
+         * button would offer to remove a limit that does not exist.
+         */
+        val shown: List<SettingsTab> = entries - PRO
+    }
 }
 
 @Composable
@@ -183,13 +193,13 @@ fun SettingsTabsRoom(
             )
         }
 
-        // All ten at once. A scrolling row clipped at the screen edge ("Vie...") with no sign
-        // that Viewer, Data, Background, Pro and About were off to the right.
+        // All of them at once. A scrolling row clipped at the screen edge ("Vie...") with no sign
+        // that Viewer, Data, Background and About were off to the right.
         FlowRow(
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            SettingsTab.entries.forEach { entry ->
+            SettingsTab.shown.forEach { entry ->
                 SettingsChip(
                     label = entry.label,
                     selected = entry == tab,
@@ -298,6 +308,16 @@ fun SettingsTabsRoom(
                         actions.onSetGridLongPress,
                     )
                     Paragraph(HelpCopy.Caption.LONG_PRESS)
+                    // How the preview a hold opens behaves; only while a hold opens one.
+                    if (preferences.gridLongPress == GridLongPress.PEEK) {
+                        ChoiceRow(
+                            SettingsRow.PEEK_MODE,
+                            PeekMode.entries.map { it to it.label },
+                            preferences.peekMode,
+                            actions.onSetPeekMode,
+                        )
+                        Paragraph(HelpCopy.Caption.PEEK_MODE)
+                    }
                     SectionLabel(SettingsSection.SAVING_EDITS, "SAVING EDITS")
                     ChoiceRow(
                         SettingsRow.SAVING_EDITS,
@@ -441,8 +461,13 @@ fun SettingsTabsRoom(
                     EncryptedBackupRows()
 
                     SectionLabel(SettingsSection.MAPS, "MAPS")
-                    OfflineMapsSettingsRow(lockedFolders = state.lockedFolders)
-                    if (!com.fotoxplorr.app.BuildConfig.NETWORK_FEATURES) com.fotoxplorr.app.basemap.ImportedMapFileRows()
+                    // Saving a map area needs the network, so only the Connect build has that row; the
+                    // Offline build's own way to street detail is a map file the person imports.
+                    if (com.fotoxplorr.app.BuildConfig.NETWORK_FEATURES) {
+                        OfflineMapsSettingsRow(lockedFolders = state.lockedFolders)
+                    } else {
+                        com.fotoxplorr.app.basemap.ImportedMapFileRows()
+                    }
 
                     SectionLabel(SettingsSection.LIBRARY, "LIBRARY")
                     ActionText(SettingsRow.RESCAN, "Rescan for new photos", actions.onRefresh)
@@ -452,7 +477,10 @@ fun SettingsTabsRoom(
                 SettingsTab.SERVICES -> {
                     // Doorways, not settings: each opens the hub on its own pane. The words are the
                     // hub's own (ServicesCopy), so the row and the card it opens never disagree.
-                    ServicesDoor(SettingsRow.AI_KEYS, ServicesCopy.KEYS_BLURB) { hubAt = ServicesPane.KEYS.name }
+                    // A key is only good for a service on the network, which the Offline build cannot reach.
+                    if (com.fotoxplorr.app.BuildConfig.NETWORK_FEATURES) {
+                        ServicesDoor(SettingsRow.AI_KEYS, ServicesCopy.KEYS_BLURB) { hubAt = ServicesPane.KEYS.name }
+                    }
                     ServicesDoor(SettingsRow.MODELS, ServicesCopy.MODELS_BLURB) { hubAt = ServicesPane.MODELS.name }
                     ServicesDoor(SettingsRow.SYNC, ServicesCopy.SYNC_BLURB) { hubAt = ServicesPane.SYNC.name }
                 }

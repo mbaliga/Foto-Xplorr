@@ -34,7 +34,7 @@ Fotoz was previously called Foto Xplorr; the repository name, the `com.fotoxplor
 - Copies in JPEG, PNG and WebP carry the original's EXIF and XMP (camera facts, date, orientation, and location for a copy beside the original). **HEIC copies are pixels only**: EXIF and XMP are not carried into a HEIC the editor writes.
 - Replace the original is best effort, not atomic (Android has no replace-in-place for a library photo), so it is guarded. It is refused, and Save a copy offered instead, when replacing would lose something: an animation (animated WebP or APNG), an Ultra HDR gain map, a Motion Photo's video, a depth map or other embedded pictures, transparency or lossless quality a WebP re-encode would destroy, or metadata Fotoz cannot carry over (IPTC captions and keywords, extended XMP, PNG text such as a generation prompt, other WebP chunks, or a location Android redacted because photo-location access is off). Before writing, Fotoz makes a private safety copy of the original inside its own storage; it puts the original back if the write fails, and deletes the safety copy once the new file reads back correctly. If even that fails, or the app is killed mid-write, the next start names the photo and offers to share the safety copy so you can put it back with any app. This lowers the risk; it does not remove it, and a crash at the wrong moment can still leave a damaged file.
 - A video editor (trim, speed, rotate, mirror, mute, aspect crop, colour filters) built on Media3 Transformer, with a live trimmed-range preview and a real export progress/cancel.
-- Photographer-grade metadata: read and write EXIF and XMP (rating, creator, copyright, keywords, GPS) with the same consent flow, and batch edits across a selection.
+- Photographer-grade metadata: edit EXIF and XMP (rating, creator, copyright, keywords, GPS) in JPEG, PNG and WebP photos, one photo at a time, with the same consent flow and the same safety copy as Replace the original. HEIC, RAW and video metadata is read, not written.
 
 ### Video conversion and Open with
 
@@ -48,7 +48,7 @@ Fotoz was previously called Foto Xplorr; the repository name, the `com.fotoxplor
 - Create, rename and delete collections and add or remove media without moving source files.
 - Bulk selection, select-all, multi-share and multi-item organisation actions; long-running jobs (conversion, export, copy/move) show progress and can be cancelled.
 - Copy media to a user-selected Storage Access Framework folder.
-- Safe move copies first and then asks Android to move the original to system trash.
+- Move keeps a photo's date, location, favourite, tags, collections, archive and sensitive marks. On the same storage Android moves the file itself. To another card or drive it is copied, the copy is checked, and only then does Android ask to trash the original; when anything would be lost, the photo stays where it is and the reason is shown.
 - Rename uses Android media-write consent when required.
 
 ### Discover and explore
@@ -75,6 +75,10 @@ One page (the rail's Experimental word, and a card on Discover) of optional extr
 - **Maps:** a world map (country borders, coasts, large cities, Natural Earth) is built in and works offline in both flavors; *Settings > Data > Maps* imports a raster `.mbtiles` file for street-level detail (vector and PMTiles are refused). The `connect` flavor still has the live street map.
 
 The print file is a new file in `Pictures/Fotoz/Prints` (Android 10 and later; the default Pictures folder before that), at up to 300 dpi with the density written in the file, and without the place the photo was taken. A photo short of pixels is saved at its own pixels unless you tick *Enlarged, no new detail*. Photos in locked or hidden folders are never offered and are checked again when a file is written.
+
+### On the home screen
+
+Six widgets (a favourite, on this day, recent photos, library, collections, indexing), each in three sizes. Archived, sensitive and protected photos never reach them. See `docs/widgets.md`.
 
 ### Privacy and deletion safety
 
@@ -135,10 +139,8 @@ git submodule update --init
 It also consumes the constellation's shared libraries (`com.asystemofcells:cell-shell`, the spatial rooms
 shell, and `com.asystemofcells:crash-recovery`) as a second submodule, `shared-libraries/`, from
 [Shared-Libraries-asoc](https://github.com/mbaliga/Shared-Libraries-asoc), again through a Gradle
-`includeBuild`. The pin on this branch (`18fc20e`, which adds the two-stage bottom room the actions
-rooms use and the timeline strip's edge) lives on that repo's `claude/friendly-lovelace-06dito` branch, in its PR #17, which must
-be merged **first**, with a merge commit and not a squash (`docs/TRAPS.md` #2), or this app's pin
-points at a commit that no longer exists.
+`includeBuild`. Merge a shared-library change with a merge commit, never a squash, or this app's pin points
+at a commit that no longer exists (`docs/TRAPS.md` #2).
 
 `scripts/verify.sh` is the one definition of "builds clean" — CI runs the same script.
 It builds, tests and lints **both flavors** and runs the offline enforcement gates.

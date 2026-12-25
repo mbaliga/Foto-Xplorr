@@ -8,6 +8,7 @@ import com.fotoxplorr.app.backup.MetadataBackup
 import com.fotoxplorr.app.editor.JsonValue
 import com.fotoxplorr.app.editor.parseJson
 import com.fotoxplorr.app.editor.stringify
+import com.fotoxplorr.app.widget.FotozWidgets
 import com.fotoxplorr.core.model.MediaId
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -84,6 +85,12 @@ data class LibraryState(
 
     fun tagsFor(id: MediaId): Set<String> = tagsByMediaId[id].orEmpty()
 
+    /** Whether the person filed anything about [id]: what a move must not leave behind. */
+    fun hasOwnMarks(id: MediaId): Boolean =
+        id in archivedIds || collections.any { id in it.mediaIds } ||
+            (tagsFor(id) - autoTagsFor(id)).isNotEmpty() ||
+            (captionFor(id).isNotEmpty() && !isMachineCaption(id))
+
     /** Tags on [id] that are machine-provenance -- always a subset of [tagsFor]. */
     fun autoTagsFor(id: MediaId): Set<String> = autoTagsByMediaId[id].orEmpty()
 
@@ -121,6 +128,7 @@ data class LibraryState(
  * code must go through [get] -- there are two call sites today, and both do.
  */
 class LibraryStore internal constructor(context: Context) {
+    private val appContext = context.applicationContext
     private val preferences = context.applicationContext
         .getSharedPreferences(PREFERENCES_NAME, Context.MODE_PRIVATE)
     private val state = MutableStateFlow(load())
@@ -143,6 +151,7 @@ class LibraryStore internal constructor(context: Context) {
             .putLong(collectionCreatedKey(collection.id), collection.createdAtMillis)
             .apply()
         refresh()
+        widgetsChanged()
         return collection
     }
 
@@ -152,6 +161,8 @@ class LibraryStore internal constructor(context: Context) {
         if (collectionId !in collectionIds()) return false
         preferences.edit().putString(collectionNameKey(collectionId), cleanName).apply()
         refresh()
+        // Names never reach the home screen, but the Collections widget keeps the app's order (by name).
+        widgetsChanged()
         return true
     }
 
@@ -164,6 +175,7 @@ class LibraryStore internal constructor(context: Context) {
             .remove(collectionCreatedKey(collectionId))
             .apply()
         refresh()
+        widgetsChanged()
     }
 
     @Synchronized
@@ -174,6 +186,7 @@ class LibraryStore internal constructor(context: Context) {
             .putStringSet(collectionMediaKey(collectionId), encodeIds(updated))
             .apply()
         refresh()
+        widgetsChanged()
     }
 
     @Synchronized
@@ -183,6 +196,7 @@ class LibraryStore internal constructor(context: Context) {
             .putStringSet(collectionMediaKey(collectionId), encodeIds(collectionMedia(collectionId) - ids))
             .apply()
         refresh()
+        widgetsChanged()
     }
 
     @Synchronized
@@ -209,6 +223,8 @@ class LibraryStore internal constructor(context: Context) {
         }
         editor.apply()
         refresh()
+        // Archiving takes photos off the home screen: urgent. Restoring them can wait its turn.
+        widgetsChanged(urgent = archived)
     }
 
     /**
@@ -527,18 +543,26 @@ class LibraryStore internal constructor(context: Context) {
         return changed.size
     }
 
+    /**
+     * Forgets everything about [gone], photos known to be permanently deleted.
+     *
+     * Takes the deleted ids and never "everything still listed": a photo can be missing from the
+     * catalogue because its memory card is out, and what the person filed about it must still be
+     * there when the card comes back.
+     */
     @Synchronized
-    fun removeMissingMedia(availableIds: Set<MediaId>) {
+    fun removeMedia(gone: Set<MediaId>) {
+        if (gone.isEmpty()) return
         val snapshot = state.value
         val editor = preferences.edit()
         snapshot.collections.forEach { collection ->
             editor.putStringSet(
                 collectionMediaKey(collection.id),
-                encodeIds(collection.mediaIds.intersect(availableIds)),
+                encodeIds(collection.mediaIds - gone),
             )
         }
         snapshot.allTags.forEach { tag ->
-            val remaining = tagMedia(tag).intersect(availableIds)
+            val remaining = tagMedia(tag) - gone
             if (remaining.isEmpty()) {
                 editor.remove(tagMediaKey(tag))
             } else {
@@ -546,7 +570,7 @@ class LibraryStore internal constructor(context: Context) {
             }
             // Same cleanup, same reasoning, for the auto-provenance marker: a photo that no
             // longer exists cannot usefully stay flagged as "this tag was machine-applied".
-            val remainingAuto = autoTagMedia(tag).intersect(availableIds)
+            val remainingAuto = autoTagMedia(tag) - gone
             if (remainingAuto.isEmpty()) {
                 editor.remove(autoTagMediaKey(tag))
             } else {
@@ -554,13 +578,13 @@ class LibraryStore internal constructor(context: Context) {
             }
         }
         val remainingTags = snapshot.allTags.filterTo(linkedSetOf()) { tag ->
-            tagMedia(tag).any { it in availableIds }
+            tagMedia(tag).any { it !in gone }
         }
         // Rejection memory is indexed by its own name list, because a rejected tag may no longer
         // be in KEY_TAG_NAMES at all (it was removed from the last photo that carried it).
         val remainingRejectedNames = linkedSetOf<String>()
         rejectedAutoTagNames().forEach { tag ->
-            val remaining = rejectedAutoTagMedia(tag).intersect(availableIds)
+            val remaining = rejectedAutoTagMedia(tag) - gone
             if (remaining.isEmpty()) {
                 editor.remove(rejectedAutoTagMediaKey(tag))
             } else {
@@ -572,23 +596,52 @@ class LibraryStore internal constructor(context: Context) {
         // A caption for a photo that no longer exists is dead weight, same as everything above --
         // and unlike a tag's per-tag key, a caption's key is per-id, so it is removed directly
         // rather than rewritten with a shrunk set.
-        (snapshot.captionByMediaId.keys - availableIds).forEach { editor.remove(captionKey(it)) }
+        gone.forEach { editor.remove(captionKey(it)) }
         editor
             .putStringSet(KEY_TAG_NAMES, remainingTags)
-            .putStringSet(KEY_ARCHIVED_IDS, encodeIds(snapshot.archivedIds.intersect(availableIds)))
-            .putStringSet(KEY_CAPTION_MEDIA_IDS, encodeIds(snapshot.captionByMediaId.keys.intersect(availableIds)))
-            .putStringSet(KEY_MACHINE_CAPTION_IDS, encodeIds(snapshot.machineCaptionIds.intersect(availableIds)))
-            .putStringSet(KEY_EVER_UNARCHIVED_IDS, encodeIds(snapshot.everUnarchivedIds.intersect(availableIds)))
+            .putStringSet(KEY_ARCHIVED_IDS, encodeIds(snapshot.archivedIds - gone))
+            .putStringSet(KEY_CAPTION_MEDIA_IDS, encodeIds(snapshot.captionByMediaId.keys - gone))
+            .putStringSet(KEY_MACHINE_CAPTION_IDS, encodeIds(snapshot.machineCaptionIds - gone))
+            .putStringSet(KEY_EVER_UNARCHIVED_IDS, encodeIds(snapshot.everUnarchivedIds - gone))
             .putStringSet(
                 KEY_REJECTED_ARCHIVE_SUGGESTION_IDS,
-                encodeIds(snapshot.rejectedArchiveSuggestionIds.intersect(availableIds)),
+                encodeIds(snapshot.rejectedArchiveSuggestionIds - gone),
             )
             .putStringSet(
                 KEY_SUPPRESSED_MACHINE_CAPTION_IDS,
-                encodeIds(suppressedMachineCaptionIds().intersect(availableIds)),
+                encodeIds(suppressedMachineCaptionIds() - gone),
             )
             .apply()
         refresh()
+    }
+
+    /**
+     * Gives [to] everything filed under [from], for a photo that became a new item by being copied
+     * to other storage. Additive: whatever [to] already has stays, and [from] keeps its own.
+     */
+    @Synchronized
+    fun copyMarks(from: MediaId, to: MediaId) {
+        if (from == to) return
+        val editor = preferences.edit()
+        fun carry(key: String, ids: Set<MediaId>) {
+            if (from in ids) editor.putStringSet(key, encodeIds(ids + to))
+        }
+        collectionIds().forEach { carry(collectionMediaKey(it), collectionMedia(it)) }
+        tagNames().forEach { tag ->
+            carry(tagMediaKey(tag), tagMedia(tag))
+            carry(autoTagMediaKey(tag), autoTagMedia(tag))
+        }
+        rejectedAutoTagNames().forEach { carry(rejectedAutoTagMediaKey(it), rejectedAutoTagMedia(it)) }
+        preferences.getString(captionKey(from), null)?.let { editor.putString(captionKey(to), it) }
+        carry(KEY_CAPTION_MEDIA_IDS, captionMediaIds())
+        carry(KEY_MACHINE_CAPTION_IDS, machineCaptionIds())
+        carry(KEY_ARCHIVED_IDS, state.value.archivedIds)
+        carry(KEY_EVER_UNARCHIVED_IDS, everUnarchivedIds())
+        carry(KEY_REJECTED_ARCHIVE_SUGGESTION_IDS, rejectedArchiveSuggestionIds())
+        carry(KEY_SUPPRESSED_MACHINE_CAPTION_IDS, suppressedMachineCaptionIds())
+        editor.apply()
+        refresh()
+        widgetsChanged(urgent = to in state.value.archivedIds)
     }
 
     fun exportJson(): JSONObject = JSONObject().apply {
@@ -769,10 +822,21 @@ class LibraryStore internal constructor(context: Context) {
         )
         editor.apply()
         refresh()
+        // A restored backup can archive photos and replace every collection at once.
+        widgetsChanged(urgent = true)
     }
 
     private fun refresh() {
         state.value = load()
+    }
+
+    /**
+     * Collections and archive state feed the home-screen widgets (docs/widgets.md); tags, captions
+     * and curation do not, so a bulk tag pass never redraws them. [urgent] for a write that takes a
+     * photo off the home screen (archiving it, restoring a backup).
+     */
+    private fun widgetsChanged(urgent: Boolean = false) {
+        FotozWidgets.requestRefresh(appContext, urgent)
     }
 
     private fun load(): LibraryState {

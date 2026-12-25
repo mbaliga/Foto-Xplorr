@@ -1,1 +1,1 @@
-Local-first gallery and photo/video editor. No account; sync only if you choose.
+A private photo and video gallery and editor. No account, no ads, no network.

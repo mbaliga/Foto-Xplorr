@@ -42,6 +42,7 @@ import com.fotoxplorr.app.media.MediaAsset
 import com.fotoxplorr.app.shell.AppStateViewModel
 import com.fotoxplorr.app.ui.RoomStyle
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -235,7 +236,9 @@ internal fun AnimatedImagesScreen(
         val host = newHost()
         previewKey = forKey
         preview = PreviewUi.Running
-        previewJob = scope.launch {
+        // Stored before it starts, and its result applied on the main thread: a preview that ends at once (a
+        // protected photo) otherwise finishes on a worker while the press that started it is still being handled.
+        val job = scope.launch(Dispatchers.Main.immediate, CoroutineStart.LAZY) {
             val made = withContext(Dispatchers.Default) {
                 val request = now.toRequest(latestLibrary) { savedEdit(it) }
                 if (request == null) PreviewResult.Failed(AnimateScreenCopy.PREVIEW_FAILED) else AnimatePreview.make(request, host)
@@ -246,6 +249,8 @@ internal fun AnimatedImagesScreen(
             }
             previewJob = null
         }
+        previewJob = job
+        job.start()
     }
 
     fun startSave() {
@@ -253,7 +258,7 @@ internal fun AnimatedImagesScreen(
         if (runner == null || saving || saveRunning() || !now.canContinue) return
         saving = true
         notice = null
-        scope.launch {
+        scope.launch(Dispatchers.Main.immediate) {
             val request = withContext(Dispatchers.Default) { now.toRequest(latestLibrary) { savedEdit(it) } }
             saving = false
             if (request == null) {

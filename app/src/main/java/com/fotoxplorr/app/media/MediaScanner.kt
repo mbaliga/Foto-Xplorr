@@ -35,6 +35,18 @@ interface MediaScanner {
     fun scan(plan: ScanPlan = ScanPlan.Full): Flow<ScanEvent>
 }
 
+/**
+ * Reads named items straight from the source, whatever their dates. [MediaScanner]'s delta pass goes
+ * by `DATE_MODIFIED`, which trashing, restoring and renaming do not change, so it never sees them.
+ */
+fun interface MediaItemReader {
+    /** The rows that exist among [ids], trashed ones included; null when the source could not be read. */
+    suspend fun readItems(ids: Set<MediaId>): List<MediaAsset>?
+}
+
+/** What was just done to a set of items; see [MediaIndexer.refreshItems]. */
+enum class MediaChange { TRASHED, RESTORED, DELETED, EDITED }
+
 interface MediaRepository {
     fun observeAll(): Flow<List<MediaAsset>>
     suspend fun upsert(items: List<MediaAsset>)

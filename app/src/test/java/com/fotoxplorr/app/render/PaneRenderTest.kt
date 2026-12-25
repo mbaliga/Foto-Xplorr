@@ -95,12 +95,13 @@ class PaneRenderTest {
         )
     }
 
-    /** Appearance is the tab the pane opens on; all ten tabs must be reachable without scrolling. */
+    /** Appearance is the tab the pane opens on; all its tabs must be reachable without scrolling. */
     @Test
-    fun `settings pane shows all ten tabs at once`() {
+    fun `settings pane shows every tab at once, and no Pro tab while nothing is for sale`() {
         render("settings-3-appearance") { SettingsPane(SettingsTab.APPEARANCE) }
-        SettingsTab.entries.forEach { compose.onNodeWithText(it.label).assertIsDisplayed() }
-        assertEquals(10, SettingsTab.entries.size)
+        SettingsTab.shown.forEach { compose.onNodeWithText(it.label).assertIsDisplayed() }
+        assertEquals(SettingsTab.entries.toSet() - SettingsTab.PRO, SettingsTab.shown.toSet())
+        compose.onNodeWithText(SettingsTab.PRO.label).assertDoesNotExist()
     }
 
     @Test
@@ -207,6 +208,21 @@ class PaneRenderTest {
         // Two more Media switches (WP2.8) moved the row further down: scroll to it first.
         compose.onNodeWithText("Nothing").performScrollTo().performClick()
         assertEquals(GridLongPress.NOTHING, chosen)
+    }
+
+    /** Owner, 2026-11-19: whether the preview closes on release or stays open is the user's choice. */
+    @Test
+    fun `the preview window row offers both modes beside long press and reports the one tapped`() {
+        var chosen: com.fotoxplorr.app.gallery.PeekMode? = null
+        compose.setContent {
+            FotoXplorrTheme(GalleryPreferencesState()) {
+                SettingsPane(SettingsTab.MEDIA, noOpActions().copy(onSetPeekMode = { chosen = it }))
+            }
+        }
+        compose.onNodeWithText("Preview window").assertExists()
+        com.fotoxplorr.app.gallery.PeekMode.entries.forEach { compose.onNodeWithText(it.label).assertExists() }
+        compose.onNodeWithText(com.fotoxplorr.app.gallery.PeekMode.STAYS_OPEN.label).performScrollTo().performClick()
+        assertEquals(com.fotoxplorr.app.gallery.PeekMode.STAYS_OPEN, chosen)
     }
 
     /** Leaving Settings for a destination screen and coming back must land on the same tab. */

@@ -44,6 +44,8 @@ change that needs saying out loud. Source: the 6 Aug 2026 handoff plus plan FX-I
 
 8. **A partial scan never sweeps.** The generalisation of #1 to every future source: a
    scan that did not fully enumerate its root must not remove anything it failed to see.
+   The same goes for what a person filed about a photo: only the ids Android confirmed
+   deleted may lose their marks (`LibraryStore.removeMedia`), never "all but the listed".
 9. **Nothing that changes grid item count ships before `GridIndexMap`.** `GridIndexMap`
    now exists (P0-15) and Timeline's date headers go through it; conflict stacks and
    duplicate stacks still don't exist yet and must go through it too, the day they do.
@@ -229,7 +231,10 @@ reads, which exist to stop a *redacted* view from being written back over the us
 the unredacted view, #35), `EditedCopyWriter.applySourceMetadata` (the staging metadata copy),
 `EditedCopyWriter`'s `ResolverOriginal.openForRead` (the safety copy, its read-back and the size
 check) and `readOverwriteHazards` (the replace guard's scan). Their bytes feed staging files, the
-private safety copy under `filesDir/overwrite-recovery` and byte comparisons. Every
+private safety copy under `filesDir/overwrite-recovery` and byte comparisons. One caller writes them
+outside the app: a move to another card or drive (`MediaFileOperations`' `openOriginal`), where the file
+stays the person's own on this device and losing its location would be the damage; it refuses any
+folder that belongs to another app. Every
 share/zip/export path keeps reading the plain uri exactly as before P0-02, and Save As (`saveTo`)
 passes `keepLocation = false` and proves it with `carriesLocation`, so an export to a place the
 user picked never carries a location out. A new caller names, in its KDoc, where the bytes end up.
@@ -285,7 +290,8 @@ use the return value of a bounds-only `decodeStream`.
 
 `MetadataWriter.write` (P0-08) stages the source into `cacheDir/metadata-staging/`, edits and
 independently re-reads the temp file to confirm every field actually landed and its bounds are
-unchanged, and only then streams the verified copy into the original with `"wt"`. Writing through a
+unchanged, and only then writes the verified copy over the original through `replaceWithRestore`, with
+the same safety copy, read-back and put-back as a Replace (#17, #59). Writing through a
 location-redacted file descriptor risks `ExifInterface`'s own read-modify-write cycle silently
 erasing GPS tags the edit never touched (see `RedactingFileDescriptor`'s own AOSP javadoc) — so a
 metadata write never opens through `uriForLocationRead`, and never writes straight to the original

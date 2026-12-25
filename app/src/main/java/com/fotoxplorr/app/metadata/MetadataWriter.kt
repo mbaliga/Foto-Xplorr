@@ -5,13 +5,19 @@ import android.content.Context
 import android.graphics.BitmapFactory
 import android.os.Build
 import androidx.exifinterface.media.ExifInterface
+import com.fotoxplorr.app.editor.OriginalFile
+import com.fotoxplorr.app.editor.OverwriteException
+import com.fotoxplorr.app.editor.OverwriteRecovery
+import com.fotoxplorr.app.editor.ResolverOriginal
+import com.fotoxplorr.app.editor.quotedPhotoName
+import com.fotoxplorr.app.editor.replaceWithRestore
+import com.fotoxplorr.app.editor.sameBytes
 import com.fotoxplorr.app.media.MediaAsset
 import com.fotoxplorr.app.media.uriForLocationRead
 import com.fotoxplorr.core.metadata.XmpPacket
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
-import java.io.FileOutputStream
 import java.io.IOException
 
 /**
@@ -68,12 +74,12 @@ import java.io.IOException
  * unredacted); otherwise it reads through [com.fotoxplorr.app.media.uriForLocationRead] into a
  * temp file under `cacheDir/metadata-staging/`, edits and verifies THAT copy (same bounds before
  * and after, and a fresh, independent [ExifInterface] re-read confirms every field [edit] asked
- * for actually landed), and only then streams the verified bytes into the original with `"wt"`.
- * The one risk this does NOT close: an interruption during that final stream-in still leaves the
- * original file truncated or half-written, exactly as a direct in-place edit would have -- staging
- * moves where corruption CAN happen away from "while reading and editing", not away from "while
- * the final bytes are landing", which has no read-then-verify equivalent for the original file
- * itself without a second, redundant round trip this task's own scope does not ask for.
+ * for actually landed), and only then writes the verified bytes over the original.
+ *
+ * That last write truncates the original, so it goes through [replaceWithRestore], exactly as
+ * Replace the original does: a flushed private safety copy first, the result read back and compared
+ * byte for byte, the photo put back if anything fails, and a copy that is kept and announced
+ * ([OverwriteRecovery]) if the app is killed midway or the photo could not be put back.
  */
 class MetadataWriter(context: Context) {
     private val appContext: Context = context.applicationContext
@@ -94,17 +100,19 @@ class MetadataWriter(context: Context) {
                 error("Allow access to photo locations to edit metadata safely")
             }
 
+            val original = ResolverOriginal(appContext, asset)
             val tempFile = stageOriginalBytes(requested.uri, asset)
             try {
+                // A short read would otherwise be edited, verified against itself and written back.
+                val liveSize = runCatching { original.currentSizeBytes() }.getOrDefault(-1L)
+                check(liveSize < 0 || liveSize == tempFile.length()) {
+                    "This photo could not be read in full, so its details were not changed"
+                }
                 val boundsBefore = decodeBounds(tempFile)
                 applyMetadataEdit(ExifInterface(tempFile.absolutePath), edit)
                 verifyStagedEdit(tempFile, edit, boundsBefore)
 
-                resolver.openFileDescriptor(asset.contentUri, "wt")?.use { descriptor ->
-                    FileOutputStream(descriptor.fileDescriptor).use { output ->
-                        tempFile.inputStream().use { it.copyTo(output) }
-                    }
-                } ?: throw IOException("Could not open ${asset.displayName} for writing")
+                writeOverOriginal(original, tempFile, OverwriteRecovery.dir(appContext), asset)
             } finally {
                 tempFile.delete()
             }
@@ -208,6 +216,54 @@ class MetadataWriter(context: Context) {
             onProgress(index + 1, assets.size)
         }
         BulkMetadataOutcome(succeeded, failed)
+    }
+}
+
+/**
+ * Writes [staged] over [original] with the same safety copy, read-back and put-back as Replace the
+ * original ([replaceWithRestore]). What it throws is worded for an edit to a photo's details; a
+ * refused open (Android asking for consent) comes through as it is, for the caller to act on.
+ */
+internal fun writeOverOriginal(original: OriginalFile, staged: File, recoveryDir: File, asset: MediaAsset) {
+    try {
+        replaceWithRestore(
+            original = original,
+            staged = staged,
+            backupDir = recoveryDir,
+            recoveryDir = recoveryDir,
+            label = asset.displayName,
+            originalSizeBytes = asset.sizeBytes,
+            originUri = asset.contentUriString,
+            mimeType = asset.mimeType,
+            verifyWritten = {
+                val identical = original.openForRead()?.use { written ->
+                    staged.inputStream().use { sameBytes(written, it) }
+                } ?: false
+                check(identical) { "The photo does not read back as written" }
+            },
+        )
+    } catch (e: OverwriteException.Refused) {
+        throw OverwriteException.Refused(
+            e.reason,
+            "A safety copy of this photo could not be made first, so its details were not changed. " +
+                "Free some space and try again.",
+            e.hazards,
+            e,
+        )
+    } catch (e: OverwriteException.FailedAfterWrite) {
+        val photo = quotedPhotoName(asset.displayName) ?: "the photo"
+        throw OverwriteException.FailedAfterWrite(
+            restored = e.restored,
+            recoveryFile = e.recoveryFile,
+            message = if (e.restored) {
+                "Saving the details failed partway, so the photo was put back exactly as it was."
+            } else {
+                "Saving the details of $photo failed and the photo could not be put back, so it may be damaged. " +
+                    "A safety copy of it is kept in Fotoz's private storage, and Fotoz now offers to share it " +
+                    "so you can put it back."
+            },
+            cause = e,
+        )
     }
 }
 

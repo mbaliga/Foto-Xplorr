@@ -19,6 +19,7 @@ import com.fotoxplorr.app.render.emptyState
 import com.fotoxplorr.app.render.noOpActions
 import com.fotoxplorr.app.ui.FotoXplorrTheme
 import com.fotoxplorr.app.ui.PaneScaffold
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -57,7 +58,7 @@ class SettingsServicesTabTest {
     @Test
     fun `every tab is a Tab with its word, a glyph, and exactly the open one is selected`() {
         settings(SettingsTab.PRIVACY)
-        SettingsTab.entries.forEach { compose.onNodeWithText(it.label).assertIsDisplayed() }
+        SettingsTab.shown.forEach { compose.onNodeWithText(it.label).assertIsDisplayed() }
         compose.onNodeWithText("Privacy").assert(isSelectedTab)
         compose.onNodeWithText("Appearance").assert(SemanticsMatcher.expectValue(SemanticsProperties.Selected, false))
         // One glyph per tab, drawn beside the word and so not named twice.
@@ -65,10 +66,14 @@ class SettingsServicesTabTest {
     }
 
     @Test
-    fun `the Services tab lists AI keys, Models and Sync, Sync opens the hub and Back returns to the tabs`() {
+    fun `the Services tab lists what this build can use, Sync opens the hub and Back returns to the tabs`() {
         settings()
         compose.onNodeWithText("Services").performClick()
-        compose.onNodeWithText(SettingsRow.AI_KEYS.label).assertIsDisplayed()
+        // An AI key needs the network: the Offline build does not offer to store one it cannot use.
+        assertEquals(
+            if (com.fotoxplorr.app.BuildConfig.NETWORK_FEATURES) 1 else 0,
+            compose.onAllNodes(androidx.compose.ui.test.hasText(SettingsRow.AI_KEYS.label)).fetchSemanticsNodes().size,
+        )
         compose.onNodeWithText(SettingsRow.MODELS.label).assertIsDisplayed()
         compose.onNodeWithText(SettingsRow.SYNC.label).performScrollTo().performClick()
         compose.waitForIdle()

@@ -3,6 +3,7 @@ package com.fotoxplorr.app.openwith
 import android.content.Intent
 import android.os.Parcel
 import android.os.Parcelable
+import com.fotoxplorr.app.widget.WidgetLaunch
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -104,6 +105,30 @@ class SafeIntentExtrasTest {
 
         assertEquals(setOf(openId), intent.extras!!.keySet())
         assertEquals(7L, intent.getLongExtra(openId, -1L))
+    }
+
+    @Test
+    fun `a widget tap keeps the photo and the run it names`() {
+        val intent = delivered {
+            putExtra(WidgetLaunch.EXTRA_MEDIA_ID, 42L)
+            putExtra(WidgetLaunch.EXTRA_RUN_IDS, longArrayOf(41L, 42L, 43L))
+            putExtra("hostile", Hostile())
+        }.withSafeExtras()
+
+        assertEquals(42L, intent.getLongExtra(WidgetLaunch.EXTRA_MEDIA_ID, WidgetLaunch.NO_MEDIA_ID))
+        assertEquals(listOf(41L, 42L, 43L), intent.getLongArrayExtra(WidgetLaunch.EXTRA_RUN_IDS)!!.toList())
+        assertEquals(setOf(WidgetLaunch.EXTRA_MEDIA_ID, WidgetLaunch.EXTRA_RUN_IDS), intent.extras!!.keySet())
+    }
+
+    @Test
+    fun `a widget extra of the wrong type reads as no photo named`() {
+        val intent = delivered {
+            putExtra(WidgetLaunch.EXTRA_MEDIA_ID, "42")
+            putExtra(WidgetLaunch.EXTRA_RUN_IDS, "41,42")
+        }.withSafeExtras()
+
+        assertEquals(WidgetLaunch.NO_MEDIA_ID, intent.getLongExtra(WidgetLaunch.EXTRA_MEDIA_ID, WidgetLaunch.NO_MEDIA_ID))
+        assertNull(intent.extras)
     }
 
     @Test

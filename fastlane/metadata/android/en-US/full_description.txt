@@ -1,72 +1,65 @@
-A gallery for the photos and videos already on your phone. It opens fast, it does
-not want an account, and it never uploads anything on its own.
+A gallery for the photos and videos already on your phone. It opens fast, wants no
+account, and has no network permission, so Android itself stops it going online.
 
 BROWSE
-• Nine destinations: Pets, People, Identity, Screenshots, Photos, Videos,
-  Favourites, Experimental and Protected, plus a Map button that shows the current
-  view on a map.
-• Drag from an edge: left to go, top for details, bottom for actions, right
-  for view options.
-• A timeline scrubber for the whole library: it appears when you touch the edge
-  and bends away from your finger (or is always visible, your choice), on any
-  edge or off.
+• Pets, People, Identity, Screenshots, Photos, Videos, Favourites, Experimental and
+  Protected, plus a Map button that shows the current view on a map.
+• Drag from an edge: left to go, top for details, bottom for actions, right for view
+  options.
+• A timeline scrubber for the whole library, on any edge or off.
 • Search by filename, folder, media type, tag, date range or camera.
-• Sort by newest, oldest, name or size. Pinch through 1 to 6 columns to a
-  sheet of tiny month stamps; scroll down or sideways; narrow it to a range
-  of months.
-• A full-screen viewer with EXIF/XMP details, swipe, zoom, pan, a favourite
-  heart, and a slideshow with its own play, pause and skip bar.
-• A full video player: speed, subtitles, audio tracks, gestures, resume,
-  Picture-in-Picture. RAW (best effort), SVG, animated GIF, WebP and AVIF.
-• Light and dark themes, accent palettes, tablet and ChromeOS layouts.
+• Pinch from 1 to 6 columns down to a sheet of tiny month stamps.
+• A full-screen viewer with photo details, swipe, zoom, a favourite heart and a
+  slideshow.
+• A video player: speed, subtitles, audio tracks, gestures, resume,
+  picture-in-picture.
+• RAW (best effort), SVG, animated GIF, WebP and AVIF.
+• Light and dark themes, tablet and ChromeOS layouts, keyboard and mouse.
+• Six home-screen widgets: a favourite, on this day, recent photos, library,
+  collections and indexing. Archived, sensitive and protected photos never show
+  on them.
 
 EDIT
-• A real photo editor: exposure, contrast, highlights/shadows, white balance,
-  HSL, per-channel curves, crop, straighten, spot heal, vignette, sharpen,
-  presets, and undo/redo with a saved edit history.
-• Save a copy, Save As to a chosen format and place (location removed), or
-  replace the original behind Android's own confirmation. Replacing is refused
-  when it would lose something (animation, HDR, a motion photo's video).
-• A video editor: trim, speed, rotate, mirror, mute, crop and colour filters.
-• Read and write EXIF/XMP: rating, creator, copyright, keywords, location.
-• Convert a video to MP4.
+• Photos: exposure, contrast, highlights, shadows, white balance, HSL, curves, crop,
+  straighten, spot heal, vignette, sharpen, presets, and undo with a saved history.
+• Save a copy, Save As in a format and place you choose (location removed), or
+  replace the original behind Android's own confirmation. Replacing is refused when
+  it would lose something, such as an animation, HDR or a motion photo's video.
+• Videos: trim, speed, rotate, mirror, mute, crop, colour filters, convert to MP4.
+• Edit EXIF and XMP in JPEG, PNG and WebP photos: rating, creator, copyright, keywords,
+  location. HEIC, RAW and videos are read, not written.
 
 ORGANISE, REVERSIBLY
-• Favourites, an archive, a sensitive flag and your own tags, all persistent.
-• On-device recognition (no network) for pets, people and identity documents.
-  Name people, merge or hide them.
-• Collections that group media without moving the source files.
-• Bulk selection, multi-share and bulk organisation, with visible progress.
-• Copy to any folder; a safe move copies first, then asks Android to trash.
+• Favourites, an archive, a sensitive flag and your own tags.
+• Recognition of pets, people and identity documents, worked out on your phone. Name
+  people, merge them or hide them.
+• Collections that group media without moving the files.
+• Bulk selection, sharing and moving, with visible progress. A moved photo keeps its
+  date, location, tags and other marks, or stays where it is and Fotoz says why. Moving
+  and trash need Android 11 or newer.
+• Lock folders with a password inside Fotoz. This hides them in the app; it does not
+  encrypt the files.
 
 DISCOVER
-• Smart albums: favourites, recents, videos, screenshots, animated, large
-  files, duplicates, sensitive, archive, trash, untagged.
-• Location metadata extracted from your own files, on demand, on device.
-• A real world map that works offline, built in, with room for your own
-  raster map file (.mbtiles). An optional on-device compass view.
-• Experimental extras: draw a fish and watch it swim, and hang pictures on a
-  photo of your wall at real print sizes.
-• Stitch a panorama, make a reel, a GIF or a mood board, build a palette,
-  check colours for colour blindness. New files only.
-• Chroma ID reads a surface's colour with the camera and flash. The camera is
-  used only there; its pictures are never saved or sent.
-• No music library. A reel can carry one sound file you pick.
-• Settings > Services: your own AI keys (optional), models on this phone, sync.
-• Optional sync sends copies to a folder you pick, and in the connect build to
-  Nextcloud/WebDAV, S3-compatible storage, Google Drive or Dropbox (you register
-  your own app for the last two). It only copies, never deletes, starts when you
-  tap, and skips protected photos.
-• In the connect build only: save small map areas for use offline. Nothing is
-  downloaded until you tap Download; the provider then sees the area and your IP.
+• Smart albums: favourites, recents, videos, screenshots, animated, large files,
+  duplicates, sensitive, archive, trash, untagged.
+• A world map that works offline, built in, with room for your own raster map file
+  (.mbtiles). An optional compass view shows which way your photos lie.
+• Extras to make things with: panoramas, reels, GIFs, mood boards, palettes, an
+  aquarium you draw, and your pictures on a photo of your wall at print size. New
+  files only.
+• Colour vision tools, and Chroma ID, which reads a surface's colour with the camera.
+  The camera is used only there and its pictures are never saved or sent.
+
+BACK UP
+• An encrypted backup of photos, videos, tags and locks to a folder you pick. Fotoz
+  cannot recover a lost passphrase.
+• A one-way copy to a folder you pick, only when you tap. If that folder belongs to a
+  cloud app, that app uploads the files.
 
 QUIET BY DESIGN
-• No ads, no accounts, no analytics, no tracking, and the default build has no
-  network permission at all.
-• Fotoz never uploads your photos on its own, or uses them to train anything.
-• Recognition and similarity run on your phone.
-• Photos you hide or lock in Fotoz are never shown to other apps that ask to
-  open them.
+• No ads, no accounts, no analytics, no tracking, no network permission.
+• Shared copies have location, camera and time details removed by default.
+• Photos you hide or lock in Fotoz are never opened for other apps that ask.
 
-Fotoz (formerly Foto Xplorr) is source-available and free for noncommercial
-use.
+Fotoz (formerly Foto Xplorr) is source-available and free for noncommercial use.

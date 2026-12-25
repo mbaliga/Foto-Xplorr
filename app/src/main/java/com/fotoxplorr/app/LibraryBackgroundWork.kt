@@ -93,7 +93,7 @@ class LibraryBackgroundWork(context: Context) : BackgroundWorkRunner {
      * unscanned next period — which is exactly the state they were already in.
      */
     private suspend fun indexMoments(assets: List<MediaAsset>): Int {
-        val videos = assets.filter { it.isVideo && !it.isTrashed }
+        val videos = momentCandidates(assets)
         if (videos.isEmpty()) return 0
 
         val store = VideoMomentStore(appContext)
@@ -130,3 +130,9 @@ class LibraryBackgroundWork(context: Context) : BackgroundWorkRunner {
 
     private fun plural(count: Int, one: String, many: String) = if (count == 1) one else many
 }
+
+/**
+ * The videos the key-moment pass covers: all of them, the trash included (owner decision 1, 24 Sep
+ * 2026: every index covers trashed items until they are permanently deleted).
+ */
+internal fun momentCandidates(assets: List<MediaAsset>): List<MediaAsset> = assets.filter { it.isVideo }
