@@ -53,6 +53,18 @@ describe("when the disk fails", () => {
 describe("files in place", () => {
   it("a new file never replaces one", async () => { const { d, h } = disk({ "a.jpg": "A" }); await expect(writeNew(h, "a.jpg", text("x"))).rejects.toThrow(NameTaken); expect(d.dump()).toEqual({ "a.jpg": "A" }); });
   it("saving over a photo puts the old one in the bin", async () => { const { d, h } = disk({ "Goa/a.jpg": "old" }); await replaceFile(h, "Goa/a.jpg", text("new"), T); expect(d.dump()).toEqual({ "Goa/a.jpg": "new", [`${BIN}/${T}/Goa/a.jpg`]: "old" }); });
+  it("a save that fails after the old photo went to the bin brings the photo back", async () => {
+    let writes = 0;
+    const { d, h } = disk({ "Goa/a.jpg": "old" }, { failWrite: () => ++writes === 3 }); // the new version, the bin, then its own name
+    await expect(replaceFile(h, "Goa/a.jpg", text("new"), T)).rejects.toThrow("QuotaExceededError");
+    expect(d.dump()).toEqual({ "Goa/a.jpg": "old" });
+  });
+  it("and keeps both versions when even that fails", async () => {
+    let writes = 0;
+    const { d, h } = disk({ "a.jpg": "old" }, { failWrite: () => ++writes >= 3 });
+    await expect(replaceFile(h, "a.jpg", text("new"), T)).rejects.toThrow("a.jpg is in Fotoz bin");
+    expect(d.dump()).toEqual({ "a.jpg.fotoz": "new", [`${BIN}/${T}/a.jpg`]: "old" });
+  });
   it("puts a file back beside the one that took its name", async () => {
     const { d, h } = disk({ "a.jpg": "first" });
     await moveToBin(h, "a.jpg", T); await writeNew(h, "a.jpg", text("second"));

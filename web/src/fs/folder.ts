@@ -144,10 +144,19 @@ export async function replaceFile(root: FileSystemDirectoryHandle, path: string,
   const [folder, name] = split(path), dir = await resolveDir(root, folder);
   const spare = await freeName(dir, `${name}.fotoz`);
   await writeNew(dir, spare, blob); // the new picture is on the disk before the old one moves
+  let binned = "";
   try {
-    await moveToBin(root, path, stamp);
+    binned = await moveToBin(root, path, stamp);
     return await moveFile(dir, spare, dir, name);
-  } catch (e) { await dir.removeEntry(spare).catch(() => {}); throw e; }
+  } catch (e) {
+    // The photo goes back to its place before the unfinished save is thrown away; if it can't, both files stay.
+    if (binned) {
+      const [bin, kept] = split(binned);
+      try { await moveFile(await resolveDir(root, bin), kept, dir, name); } catch { throw new Error(`${name} is in ${BIN}, and the new version is beside it as ${spare}`); }
+    }
+    await dir.removeEntry(spare).catch(() => {});
+    throw e;
+  }
 }
 
 type Entries = AsyncIterable<[string, FileSystemHandle]>;
