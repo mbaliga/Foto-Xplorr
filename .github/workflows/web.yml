@@ -1,0 +1,61 @@
+name: Fotoz online
+
+# The web version lives in web/ and is built and tested by itself. Nothing here publishes it.
+on:
+  pull_request:
+    paths: ["web/**", ".github/workflows/web.yml"]
+  workflow_dispatch:
+    inputs:
+      pictures:
+        description: "Print screenshots in the log: all, or part of a name such as phone-dark"
+        default: ""
+
+permissions:
+  contents: read
+
+concurrency:
+  group: web-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  web:
+    name: ${{ matrix.browser }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [Chrome, WebKit]
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - run: npm ci
+      - run: npm run build
+      - name: 7-Zip and Pillow, which check the zips and the photo details from outside
+        run: |
+          command -v 7z || sudo apt-get install -y p7zip-full
+          python3 -c "import PIL" || sudo apt-get install -y python3-pil
+      - run: npm test
+      - name: Get WebKit
+        if: matrix.browser == 'WebKit'
+        run: npx playwright install --with-deps webkit
+      - name: Journeys in WebKit, as on a Mac and an iPad
+        if: matrix.browser == 'WebKit'
+        run: npx playwright test --project=webkit --project=ipad
+      # The Chrome that comes with the machine.
+      - name: Journeys in Chrome, by mouse and by touch
+        if: matrix.browser == 'Chrome'
+        run: npx playwright test --project=chrome --project=phone
+      # Screenshots go into the log only when a journey failed, or when asked for by hand.
+      - name: Pictures
+        if: matrix.browser == 'Chrome' && !cancelled() && (failure() || inputs.pictures != '')
+        env:
+          PICTURES: ${{ inputs.pictures || 'all' }}
+        run: npx playwright test --project=pictures
