@@ -91,6 +91,7 @@
         <item quantity="other">%1$s collections</item>
     </plurals>
     <string name="widget_collection_small">%1$s · %2$s</string>
+    <string name="widget_year_span" translatable="false">%1$d – %2$d</string>
     <string name="widget_collection_undated">Collection</string>
     <string name="widget_cd_collection">Collection of photos from %1$s, %2$s</string>
     <string name="widget_cd_collection_undated">Collection, %1$s</string>

@@ -268,11 +268,34 @@ class WidgetRenderTest {
         try {
             for (fs in listOf(1f, 1.15f, 1.3f, 1.5f)) {
                 RuntimeEnvironment.setFontScale(fs)
-                for (kind in listOf(WidgetKind.LIBRARY, WidgetKind.INDEXING)) {
+                for (kind in listOf(WidgetKind.LIBRARY, WidgetKind.INDEXING, WidgetKind.RECENT)) {
                     val row = (render(kind, 80 + kind.ordinal, bigLibrary) as WidgetViews.Sized).row!!
                     val root = WidgetLayoutFit.layOut(context, row, 269f, 51f)
                     val problems = WidgetLayoutFit.problems(root) + ellipsized(root).map { "shortened: $it" }
                     if (problems.isNotEmpty()) failures += "$kind at ${fs}x: $problems"
+                }
+            }
+        } finally {
+            RuntimeEnvironment.setFontScale(1f)
+        }
+        assertTrue(failures.joinToString("\n"), failures.isEmpty())
+    }
+
+    /** On a common phone (276 dp for four columns, 130 for two) no count, date or label loses its end. */
+    @Test
+    @Config(sdk = [31])
+    fun `no words are cut in two or four columns up to a 1_5x font`() {
+        val failures = mutableListOf<String>()
+        try {
+            for (fs in listOf(1f, 1.15f, 1.3f, 1.5f)) {
+                RuntimeEnvironment.setFontScale(fs)
+                for (kind in WidgetKind.entries) for (lib in listOf(fullLibrary, bigLibrary)) {
+                    val views = render(kind, 90 + kind.ordinal, lib) as? WidgetViews.Sized ?: continue
+                    for ((size, remote) in views.bySize) {
+                        val h = maxOf(102f, kind.thresholds.minimumFor(size, fs).second)
+                        val cut = ellipsized(WidgetLayoutFit.layOut(context, remote, if (size == WidgetSize.SMALL) 130f else 276f, h))
+                        if (cut.isNotEmpty()) failures += "$kind $size at ${fs}x: $cut"
+                    }
                 }
             }
         } finally {

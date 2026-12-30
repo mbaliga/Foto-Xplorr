@@ -44,7 +44,7 @@ Minimum width x height in dp at 1x font, then the height at 1.3x and 2x (the tab
 |---|---|---|---|
 | A favourite | 110 x 100 (100, 100) | 250 x 103 (125, 204) | 250 x 250 (250, 250) |
 | On this day | 110 x 100 (100, 100) | 250 x 100 (100, 122) | 250 x 250 (250, 251) |
-| Recent photos | 110 x 100 (100, 100) | 250 x 100 (100, 108) | 250 x 250 (250, 250) |
+| Recent photos | 110 x 100 (100, 100) | 250 x 100 (103, 117) | 250 x 250 (250, 250) |
 | Library at a glance | 110 x 72 (86, 119) | 250 x 98 (116, 160) | 250 x 204 (248, 353) |
 | Collections | 110 x 100 (100, 100) | 200 x 202 (208, 281) | 200 x 306 (312, 422) |
 | Indexing | 110 x 83 (97, 129) | 250 x 117 (132, 169) | 250 x 206 (240, 324) |
@@ -59,6 +59,12 @@ put the number above its words, and the number shrinks to the room left (never b
 five-digit count at a large font is never wrapped or pushed out. `minResizeHeight` is 72 dp for
 Library and 83 dp for Indexing, their small layouts' 1x height.
 
+Where the full words don't fit, a widget says less and cuts nothing: Recent's small layout drops the
+picture's date above 1.15x ("Latest · As of 12:54 PM"); Collections gives years for months ("2024 –
+2026"); Indexing's title becomes "Indexing" and its labels "Photos" and "Videos" (TalkBack still says
+what is indexed in them); Library's labels shrink together until the longest is whole. The room is
+measured with the system font (`WidgetRenderer.textWidthDp`), not guessed from the font size.
+
 - **API 31 and up:** one `RemoteViews(Map<SizeF, RemoteViews>)` holds all three layouts, keyed by
   those minimums at the current font size; the launcher switches layout on resize without waking
   the app. A change of font size takes effect at the next redraw.
@@ -66,7 +72,8 @@ Library and 83 dp for Indexing, their small layouts' 1x height.
   with `RemoteViews(landscape, portrait)`; a resize arrives as an options change and is drawn again.
 - One row in landscape (about 51 dp tall): Library and Indexing, the two that can be one row high, get
   a single line (`widget_row.xml`), "21,486 · photos and videos" or "73% · of photos indexed". The
-  picture widgets can't be resized that low.
+  picture widgets can't be resized that low, but a phone on its side makes any one-row widget that low;
+  Recent's label is then one line, "Latest · As of 12:54 PM".
 - Below a widget's smallest minimum the small layout is still used (nothing else fits), and every
   small layout is a single tap target.
 - Default sizes: A favourite 2x2; Collections 4x3; the rest 4x2. All resize both ways.
