@@ -64,9 +64,11 @@ Library and 83 dp for Indexing, their small layouts' 1x height.
   the app. A change of font size takes effect at the next redraw.
 - **API 26 to 30:** the reported options pick one layout for landscape and one for portrait, combined
   with `RemoteViews(landscape, portrait)`; a resize arrives as an options change and is drawn again.
+- One row in landscape (about 51 dp tall): Library and Indexing, the two that can be one row high, get
+  a single line (`widget_row.xml`), "21,486 · photos and videos" or "73% · of photos indexed". The
+  picture widgets can't be resized that low.
 - Below a widget's smallest minimum the small layout is still used (nothing else fits), and every
-  small layout is a single tap target. That is where text can still be cut: a one-row widget in
-  landscape (about 51 dp tall) at 2x font has no room for a line of text and its padding.
+  small layout is a single tap target.
 - Default sizes: A favourite 2x2; Collections 4x3; the rest 4x2. All resize both ways.
 
 ### What each one reads, and what a tap does
@@ -201,11 +203,14 @@ MediaStore sync in the background.
 | State | When | Says |
 |---|---|---|
 | first run | the launcher's `initialLayout`, until the first update lands | "Fotoz · Loading…" |
-| no access | no photo/video permission (full or selected-photos) | "Photos not available · Open Fotoz and allow access to your photos and videos." |
-| empty / withheld | nothing of this kind may be shown | per widget, e.g. "No favourites to show · Star photos in Fotoz and one appears here each day. Archived, sensitive and protected photos never appear on the home screen." |
-| error | reading or drawing failed, or ran out of time | "Couldn't load · Fotoz couldn't read your library just now. Tap to open the app." |
+| no access | no photo/video permission (full or selected-photos) | "Photos not available · Allow access in Fotoz." or, in full, "Open Fotoz and allow access to your photos and videos." |
+| empty / withheld | nothing of this kind may be shown | per widget, e.g. "No favourites to show · Star one in Fotoz." or, in full, "Star photos in Fotoz and one appears here each day. Screenshots, ID documents, and archived, sensitive or protected photos stay off the home screen." |
+| error | reading or drawing failed, or ran out of time | "Couldn't load · Tap to open Fotoz." or, in full, "Fotoz couldn't read your library just now. Tap to open the app." |
 
-Every state opens the app on tap.
+Every state opens the app on tap. Each says as much as its size has room for (`MessageSize` in
+`WidgetSizing.kt`, its own table of minimums that grow with the font size): the title alone at 2x1 and in
+one landscape row; the title, a short sentence and "Open Fotoz" at 2x2 and 4x1; the full sentence, with
+what stays off the home screen, only where all of it fits (4x2 at the default font, 4x3 at 1.5x).
 
 ## Look
 

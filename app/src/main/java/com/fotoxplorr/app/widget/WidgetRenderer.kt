@@ -10,6 +10,7 @@ import android.os.Bundle
 import android.text.format.DateFormat
 import android.text.format.DateUtils
 import android.util.SizeF
+import android.util.TypedValue
 import android.view.View
 import android.widget.RemoteViews
 import com.fotoxplorr.app.FotoXplorrActivity
@@ -21,10 +22,11 @@ import java.time.LocalDate
 import java.time.ZoneId
 import java.util.Date
 
-/** What one widget instance draws: three sized layouts, or one state layout that fits every size. */
+/** What one widget instance draws: its three sized layouts, or one message worded for each size. */
 internal sealed interface WidgetViews {
-    data class Sized(val bySize: Map<WidgetSize, RemoteViews>) : WidgetViews
-    data class Single(val views: RemoteViews) : WidgetViews
+    /** [row] is one line for a single landscape row, in the widgets that can be that low. */
+    data class Sized(val bySize: Map<WidgetSize, RemoteViews>, val row: RemoteViews? = null) : WidgetViews
+    data class Message(val bySize: Map<MessageSize, RemoteViews>) : WidgetViews
 }
 
 /**
@@ -64,8 +66,8 @@ internal class WidgetRenderer(
     }
 
     /** The app failed to produce anything; says so in words. */
-    fun error(widgetId: Int): WidgetViews =
-        WidgetViews.Single(message(widgetId, R.string.widget_error_title, string(R.string.widget_error_message)))
+    fun error(widgetId: Int): WidgetViews.Message =
+        message(widgetId, R.string.widget_error_title, string(R.string.widget_error_short), string(R.string.widget_error_message))
 
     // ---- A favourite ------------------------------------------------------------------------
 
@@ -199,6 +201,7 @@ internal class WidgetRenderer(
             setTextViewText(R.id.widget_label, totalLabel)
             setOnClickPendingIntent(android.R.id.background, openApp)
         }
+        val line = row(numbers.format(counts.total), totalLabel, openApp)
         // Medium has room for one line of header: it gives it to the "As of" time, since photos and
         // videos below already add up to the total.
         val medium = RemoteViews(packageName, R.layout.widget_stat_medium).apply {
@@ -212,7 +215,7 @@ internal class WidgetRenderer(
             setTextViewText(R.id.widget_footer, string(R.string.widget_library_footer, asOf(readAt)))
             setOnClickPendingIntent(android.R.id.background, openApp)
         }
-        return WidgetViews.Sized(mapOf(WidgetSize.SMALL to small, WidgetSize.MEDIUM to medium, WidgetSize.LARGE to large))
+        return WidgetViews.Sized(mapOf(WidgetSize.SMALL to small, WidgetSize.MEDIUM to medium, WidgetSize.LARGE to large), line)
     }
 
     // ---- Collections ------------------------------------------------------------------------
@@ -276,24 +279,24 @@ internal class WidgetRenderer(
 
         // The small layout leads with photos, or with videos in a library that has no stills.
         val smallIsPhotos = counts.photosTotal > 0
+        val percent = if (smallIsPhotos) photosPercent else videosPercent
+        val complete = if (smallIsPhotos) counts.photosDone == counts.photosTotal else counts.videosScanned == counts.videosTotal
+        val percentText = string(R.string.widget_indexing_percent, percent)
+        val percentLabel = string(
+            when {
+                smallIsPhotos && complete -> R.string.widget_indexing_small_photos_done
+                smallIsPhotos -> R.string.widget_indexing_small_photos
+                complete -> R.string.widget_indexing_small_videos_done
+                else -> R.string.widget_indexing_small_videos
+            },
+        )
         val small = RemoteViews(packageName, R.layout.widget_progress_small).apply {
-            val percent = if (smallIsPhotos) photosPercent else videosPercent
-            val complete = if (smallIsPhotos) counts.photosDone == counts.photosTotal else counts.videosScanned == counts.videosTotal
-            setTextViewText(R.id.widget_value, string(R.string.widget_indexing_percent, percent))
-            setTextViewText(
-                R.id.widget_label,
-                string(
-                    when {
-                        smallIsPhotos && complete -> R.string.widget_indexing_small_photos_done
-                        smallIsPhotos -> R.string.widget_indexing_small_photos
-                        complete -> R.string.widget_indexing_small_videos_done
-                        else -> R.string.widget_indexing_small_videos
-                    },
-                ),
-            )
+            setTextViewText(R.id.widget_value, percentText)
+            setTextViewText(R.id.widget_label, percentLabel)
             setProgressBar(R.id.widget_bar, 100, percent, false)
             setOnClickPendingIntent(android.R.id.background, openApp)
         }
+        val line = row(percentText, percentLabel, openApp)
         fun RemoteViews.bindSections() {
             bindHeader(string(R.string.widget_indexing_title), asOf(readAt, short = true))
             bindSection(R.id.widget_photos_section, R.id.widget_photos_label, R.id.widget_photos_value, R.id.widget_photos_bar,
@@ -314,7 +317,7 @@ internal class WidgetRenderer(
             }
             setTextViewText(R.id.widget_footer, string(R.string.widget_indexing_footer))
         }
-        return WidgetViews.Sized(mapOf(WidgetSize.SMALL to small, WidgetSize.MEDIUM to medium, WidgetSize.LARGE to large))
+        return WidgetViews.Sized(mapOf(WidgetSize.SMALL to small, WidgetSize.MEDIUM to medium, WidgetSize.LARGE to large), line)
     }
 
     private fun RemoteViews.bindSection(
@@ -346,30 +349,64 @@ internal class WidgetRenderer(
 
     // ---- States -----------------------------------------------------------------------------
 
-    private fun stateViews(kind: WidgetKind, widgetId: Int, state: WidgetState<*>): WidgetViews = WidgetViews.Single(
-        when (state) {
-            WidgetState.NoAccess -> message(widgetId, R.string.widget_no_access_title, string(R.string.widget_no_access_message))
-            // Withheld deliberately reads exactly like Empty; see WidgetState.Withheld.
-            WidgetState.Empty, WidgetState.Withheld, is WidgetState.Ready -> when (kind) {
-                WidgetKind.FAVOURITE -> message(widgetId, R.string.widget_favourite_empty_title, string(R.string.widget_favourite_empty_message))
-                WidgetKind.ON_THIS_DAY -> message(
-                    widgetId,
-                    R.string.widget_on_this_day_empty_title,
-                    string(R.string.widget_on_this_day_empty_message, dayWithoutYear(today)),
-                )
-                WidgetKind.RECENT -> message(widgetId, R.string.widget_recent_empty_title, string(R.string.widget_recent_empty_message))
-                WidgetKind.LIBRARY -> message(widgetId, R.string.widget_library_empty_title, string(R.string.widget_library_empty_message))
-                WidgetKind.COLLECTIONS -> message(widgetId, R.string.widget_collections_empty_title, string(R.string.widget_collections_empty_message))
-                WidgetKind.INDEXING -> message(widgetId, R.string.widget_indexing_empty_title, string(R.string.widget_indexing_empty_message))
-            }
-        },
-    )
+    private fun stateViews(kind: WidgetKind, widgetId: Int, state: WidgetState<*>): WidgetViews = when (state) {
+        WidgetState.NoAccess ->
+            message(widgetId, R.string.widget_no_access_title, string(R.string.widget_no_access_short), string(R.string.widget_no_access_message))
+        // Withheld deliberately reads exactly like Empty; see WidgetState.Withheld.
+        WidgetState.Empty, WidgetState.Withheld, is WidgetState.Ready -> when (kind) {
+            WidgetKind.FAVOURITE ->
+                message(widgetId, R.string.widget_favourite_empty_title, string(R.string.widget_favourite_empty_short), string(R.string.widget_favourite_empty_message))
+            WidgetKind.ON_THIS_DAY -> message(
+                widgetId,
+                R.string.widget_on_this_day_empty_title,
+                string(R.string.widget_on_this_day_empty_short, dayWithoutYear(today, shortMonth = true)),
+                string(R.string.widget_on_this_day_empty_message, dayWithoutYear(today)),
+            )
+            WidgetKind.RECENT ->
+                message(widgetId, R.string.widget_recent_empty_title, string(R.string.widget_recent_empty_short), string(R.string.widget_recent_empty_message))
+            WidgetKind.LIBRARY ->
+                message(widgetId, R.string.widget_library_empty_title, string(R.string.widget_library_empty_short), string(R.string.widget_library_empty_message))
+            WidgetKind.COLLECTIONS ->
+                message(widgetId, R.string.widget_collections_empty_title, string(R.string.widget_collections_empty_short), string(R.string.widget_collections_empty_message))
+            WidgetKind.INDEXING ->
+                message(widgetId, R.string.widget_indexing_empty_title, string(R.string.widget_indexing_empty_short), string(R.string.widget_indexing_empty_message))
+        }
+    }
 
-    private fun message(widgetId: Int, titleRes: Int, body: String): RemoteViews =
-        RemoteViews(packageName, R.layout.widget_message).apply {
-            setTextViewText(R.id.widget_title, string(titleRes))
-            setTextViewText(R.id.widget_message, body)
-            setOnClickPendingIntent(android.R.id.background, openApp(widgetId))
+    /** One message at every [MessageSize]: the title, with [short] or [full] under it where that fits whole. */
+    private fun message(widgetId: Int, titleRes: Int, short: String, full: String): WidgetViews.Message {
+        val title = string(titleRes)
+        val open = openApp(widgetId)
+        val largeText = resources.configuration.fontScale > LARGE_TEXT
+        return WidgetViews.Message(
+            MessageSize.entries.associateWith { size ->
+                if (size == MessageSize.ROW) return@associateWith row(title, null, open)
+                val body = when (size) {
+                    MessageSize.ROW, MessageSize.TITLE -> null
+                    MessageSize.LINE, MessageSize.NARROW_NOTE, MessageSize.NOTE -> short
+                    MessageSize.FULL -> full
+                }
+                // Two columns can't hold the longest title words at a large font, so the title is smaller there.
+                val narrow = size == MessageSize.TITLE || size == MessageSize.NARROW_NOTE
+                RemoteViews(packageName, R.layout.widget_message).apply {
+                    setTextViewText(R.id.widget_title, title)
+                    setTextViewTextSize(R.id.widget_title, TypedValue.COMPLEX_UNIT_SP, if (narrow && largeText) 12f else 14f)
+                    setViewVisibility(R.id.widget_message, if (body == null) View.GONE else View.VISIBLE)
+                    if (body != null) setTextViewText(R.id.widget_message, body)
+                    setViewVisibility(R.id.widget_action, if (body == null || size == MessageSize.LINE) View.GONE else View.VISIBLE)
+                    setOnClickPendingIntent(android.R.id.background, open)
+                }
+            },
+        )
+    }
+
+    /** One landscape row: [value], and what it is beside it. */
+    private fun row(value: String, label: String?, open: PendingIntent): RemoteViews =
+        RemoteViews(packageName, R.layout.widget_row).apply {
+            setTextViewText(R.id.widget_title, value)
+            setViewVisibility(R.id.widget_label, if (label == null) View.GONE else View.VISIBLE)
+            if (label != null) setTextViewText(R.id.widget_label, label)
+            setOnClickPendingIntent(android.R.id.background, open)
         }
 
     // ---- Binding helpers --------------------------------------------------------------------
@@ -476,10 +513,10 @@ internal class WidgetRenderer(
 
     private fun yearOf(asset: MediaAsset): Int = Instant.ofEpochMilli(asset.dateTakenMillis).atZone(zone).year
 
-    private fun dayWithoutYear(date: LocalDate): String = DateUtils.formatDateTime(
+    private fun dayWithoutYear(date: LocalDate, shortMonth: Boolean = false): String = DateUtils.formatDateTime(
         context,
         date.atStartOfDay(zone).toInstant().toEpochMilli(),
-        DateUtils.FORMAT_SHOW_DATE or DateUtils.FORMAT_NO_YEAR,
+        DateUtils.FORMAT_SHOW_DATE or DateUtils.FORMAT_NO_YEAR or (if (shortMonth) DateUtils.FORMAT_ABBREV_MONTH else 0),
     )
 
     private fun timeOf(millis: Long): String = DateFormat.getTimeFormat(context).format(Date(millis))
@@ -546,6 +583,8 @@ internal class WidgetRenderer(
     )
 
     private companion object {
+        /** The font size from which the narrowest messages use a smaller title. */
+        const val LARGE_TEXT = 1.15f
         const val SLOTS_PER_ROW = 4
         const val MAX_ROWS = 2
         val ROW_OF_SLOTS = intArrayOf(R.id.widget_row0, R.id.widget_row1)
@@ -597,28 +636,51 @@ internal class WidgetRenderer(
  * [LayoutMinimum]). A change of font size takes effect at the next redraw.
  */
 internal fun WidgetViews.toRemoteViews(kind: WidgetKind, options: Bundle, fontScale: Float = 1f): RemoteViews = when (this) {
-    is WidgetViews.Single -> views
+    is WidgetViews.Message -> toRemoteViews(options, fontScale)
     is WidgetViews.Sized -> if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
         RemoteViews(
-            bySize.mapKeys { (size, _) ->
-                val (width, height) = kind.thresholds.minimumFor(size, fontScale)
-                SizeF(width, height)
+            buildMap {
+                bySize.forEach { (size, views) ->
+                    val (width, height) = kind.thresholds.minimumFor(size, fontScale)
+                    // With a row below it, the small layout still serves every widget higher than one.
+                    val key = if (row != null && size == WidgetSize.SMALL) minOf(height, ROW_BELOW_DP) else height
+                    put(SizeF(width, key), views)
+                }
+                if (row != null) put(MessageSize.ROW.minimum.let { SizeF(it.widthDp, it.heightAt(fontScale)) }, row)
             },
         )
     } else {
-        fun forOrientation(portrait: Boolean): RemoteViews = bySize.getValue(
-            sizeFromOptions(
-                minWidthDp = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH),
-                minHeightDp = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT),
-                maxWidthDp = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_WIDTH),
-                maxHeightDp = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT),
-                portrait = portrait,
-                thresholds = kind.thresholds,
-                fontScale = fontScale,
-            ),
-        )
-        val landscape = forOrientation(portrait = false)
-        val portrait = forOrientation(portrait = true)
-        if (landscape === portrait) portrait else RemoteViews(landscape, portrait)
+        perOrientation(options) { size ->
+            when {
+                size == null -> bySize.getValue(WidgetSize.SMALL)
+                row != null && size.second < ROW_BELOW_DP -> row
+                else -> bySize.getValue(kind.thresholds.sizeFor(size.first, size.second, fontScale))
+            }
+        }
     }
+}
+
+/** The same for a message, whose sizes are the same for every kind of widget. */
+internal fun WidgetViews.Message.toRemoteViews(options: Bundle, fontScale: Float = 1f): RemoteViews =
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+        RemoteViews(bySize.mapKeys { (size, _) -> SizeF(size.minimum.widthDp, size.minimum.heightAt(fontScale)) })
+    } else {
+        perOrientation(options) { size ->
+            bySize.getValue(if (size == null) MessageSize.TITLE else MessageSize.forSize(size.first, size.second, fontScale))
+        }
+    }
+
+private fun perOrientation(options: Bundle, pick: (Pair<Float, Float>?) -> RemoteViews): RemoteViews {
+    fun forOrientation(portrait: Boolean): RemoteViews = pick(
+        reportedSize(
+            minWidthDp = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH),
+            minHeightDp = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT),
+            maxWidthDp = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_WIDTH),
+            maxHeightDp = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT),
+            portrait = portrait,
+        ),
+    )
+    val landscape = forOrientation(portrait = false)
+    val portrait = forOrientation(portrait = true)
+    return if (landscape === portrait) portrait else RemoteViews(landscape, portrait)
 }
