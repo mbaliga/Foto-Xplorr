@@ -225,6 +225,85 @@ class WidgetRenderTest {
         assertTrue(failures.joinToString("\n"), failures.isEmpty())
     }
 
+    /** The same for every message, each at the smallest size it is used at. Two columns are 126 dp and up. */
+    @Test
+    @Config(sdk = [31])
+    fun `every message fits at every size and every font size, and promises privacy only in full`() {
+        val failures = mutableListOf<String>()
+        try {
+            for (fs in LayoutMinimum.FONT_STEPS) {
+                RuntimeEnvironment.setFontScale(fs)
+                val messages = WidgetKind.entries.map { "$it empty" to render(it, 60 + it.ordinal, library(emptyList())) } +
+                    listOf("no access" to render(WidgetKind.RECENT, 70, library(camera, hasMediaAccess = false)), "error" to renderer().error(71))
+                for ((name, views) in messages) {
+                    for ((size, remote) in (views as WidgetViews.Message).bySize) {
+                        val (w, h) = when (size) {
+                            MessageSize.ROW -> 269f to 51f
+                            MessageSize.TITLE -> 130f to size.minimum.heightAt(fs)
+                            else -> size.minimum.widthDp to size.minimum.heightAt(fs)
+                        }
+                        // One landscape row is 51 dp at any font size; above 1.5x a line and its padding outgrow it.
+                        if (size == MessageSize.ROW && fs > 1.5f) continue
+                        val root = WidgetLayoutFit.layOut(context, remote, w, h)
+                        val problems = WidgetLayoutFit.problems(root) + ellipsized(root).map { "shortened: $it" }
+                        if (problems.isNotEmpty()) failures += "$name $size at ${fs}x (${w}x$h dp): $problems"
+                    }
+                }
+            }
+        } finally {
+            RuntimeEnvironment.setFontScale(1f)
+        }
+        assertTrue(failures.joinToString("\n"), failures.isEmpty())
+        val recent = (render(WidgetKind.RECENT, 72, library(emptyList())) as WidgetViews.Message).bySize
+            .mapValues { (size, remote) -> texts(WidgetLayoutFit.layOut(context, remote, 300f, 340f)).also { assertTrue("$size", it.isNotEmpty()) } }
+        assertEquals(listOf("No photos to show"), recent.getValue(MessageSize.ROW))
+        assertEquals(listOf("No photos to show"), recent.getValue(MessageSize.TITLE))
+        assertEquals(listOf(MessageSize.FULL), recent.filterValues { lines -> lines.any { it.contains("stay off the home screen") } }.keys.toList())
+    }
+
+    @Test
+    @Config(sdk = [31])
+    fun `the widgets that can be one row high have a line that fits one on its side`() {
+        val failures = mutableListOf<String>()
+        try {
+            for (fs in listOf(1f, 1.15f, 1.3f, 1.5f)) {
+                RuntimeEnvironment.setFontScale(fs)
+                for (kind in listOf(WidgetKind.LIBRARY, WidgetKind.INDEXING, WidgetKind.RECENT)) {
+                    val row = (render(kind, 80 + kind.ordinal, bigLibrary) as WidgetViews.Sized).row!!
+                    val root = WidgetLayoutFit.layOut(context, row, 269f, 51f)
+                    val problems = WidgetLayoutFit.problems(root) + ellipsized(root).map { "shortened: $it" }
+                    if (problems.isNotEmpty()) failures += "$kind at ${fs}x: $problems"
+                }
+            }
+        } finally {
+            RuntimeEnvironment.setFontScale(1f)
+        }
+        assertTrue(failures.joinToString("\n"), failures.isEmpty())
+    }
+
+    /** On a common phone (276 dp for four columns, 130 for two) no count, date or label loses its end. */
+    @Test
+    @Config(sdk = [31])
+    fun `no words are cut in two or four columns up to a 1_5x font`() {
+        val failures = mutableListOf<String>()
+        try {
+            for (fs in listOf(1f, 1.15f, 1.3f, 1.5f)) {
+                RuntimeEnvironment.setFontScale(fs)
+                for (kind in WidgetKind.entries) for (lib in listOf(fullLibrary, bigLibrary)) {
+                    val views = render(kind, 90 + kind.ordinal, lib) as? WidgetViews.Sized ?: continue
+                    for ((size, remote) in views.bySize) {
+                        val h = maxOf(102f, kind.thresholds.minimumFor(size, fs).second)
+                        val cut = ellipsized(WidgetLayoutFit.layOut(context, remote, if (size == WidgetSize.SMALL) 130f else 276f, h))
+                        if (cut.isNotEmpty()) failures += "$kind $size at ${fs}x: $cut"
+                    }
+                }
+            }
+        } finally {
+            RuntimeEnvironment.setFontScale(1f)
+        }
+        assertTrue(failures.joinToString("\n"), failures.isEmpty())
+    }
+
     @Test
     fun `every non-content state renders in words and opens the app`() {
         val states = mapOf(
@@ -234,7 +313,7 @@ class WidgetRenderTest {
             "error" to renderer().error(3),
         )
         val texts = states.mapValues { (name, views) ->
-            texts(applyAndDraw((views as WidgetViews.Single).views, WidgetKind.FAVOURITE, WidgetSize.MEDIUM, "state-$name"))
+            texts(applyAndDraw((views as WidgetViews.Message).bySize.getValue(MessageSize.NOTE), WidgetKind.FAVOURITE, WidgetSize.MEDIUM, "state-$name"))
         }
         assertTrue(texts.getValue("no-access").contains("Photos not available"))
         assertTrue(texts.getValue("error").contains("Couldn't load"))
@@ -307,7 +386,7 @@ class WidgetRenderTest {
     private fun render(kind: WidgetKind, widgetId: Int, lib: WidgetLibrary = fullLibrary): WidgetViews = runBlocking {
         val indexing = if (kind == WidgetKind.INDEXING) {
             // 10 of the 14 visible photos indexed, the one visible video not yet scanned (stand-in numbers).
-            indexingState(lib, photosPending = 4, videosScanned = 0, activity = IndexingActivity.Waiting("Not charging (rule: only while charging, and only at night)", readAt))
+            indexingState(lib, photosPending = 4, videosScanned = 0, activity = IndexingActivity.Waiting("Waiting for battery above 20% (now 14%)", readAt))
         } else {
             null
         }
@@ -358,6 +437,14 @@ class WidgetRenderTest {
         view.visibility != View.VISIBLE -> emptyList()
         else -> listOfNotNull(view.contentDescription?.toString()) +
             if (view is ViewGroup) (0 until view.childCount).flatMap { descriptions(view.getChildAt(it)) } else emptyList()
+    }
+
+    /** Text that lost its end to dots. */
+    private fun ellipsized(view: View): List<String> = when {
+        view.visibility != View.VISIBLE -> emptyList()
+        view is TextView -> listOfNotNull(view.layout?.takeIf { it.lineCount > 0 && it.getEllipsisCount(it.lineCount - 1) > 0 }?.let { view.text.toString() })
+        view is ViewGroup -> (0 until view.childCount).flatMap { ellipsized(view.getChildAt(it)) }
+        else -> emptyList()
     }
 
     private fun texts(view: View): List<String> = when {

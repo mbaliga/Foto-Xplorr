@@ -104,6 +104,28 @@ class WidgetSizingTest {
     }
 
     @Test
+    fun `a message says as much as its size has room for`() {
+        assertEquals(MessageSize.ROW, MessageSize.forSize(269f, 51f)) // one row, landscape
+        assertEquals(MessageSize.TITLE, MessageSize.forSize(130f, 102f)) // 2x1
+        assertEquals(MessageSize.NARROW_NOTE, MessageSize.forSize(130f, 220f)) // 2x2
+        assertEquals(MessageSize.NOTE, MessageSize.forSize(276f, 102f)) // 4x1
+        assertEquals(MessageSize.FULL, MessageSize.forSize(276f, 220f)) // 4x2
+        // At 1.5x the full sentence waits for a third row, and one row upright keeps a line each.
+        assertEquals(MessageSize.ROW, MessageSize.forSize(269f, 51f, 1.5f))
+        assertEquals(MessageSize.TITLE, MessageSize.forSize(130f, 102f, 1.5f))
+        assertEquals(MessageSize.NARROW_NOTE, MessageSize.forSize(130f, 220f, 1.5f))
+        assertEquals(MessageSize.LINE, MessageSize.forSize(276f, 102f, 1.5f))
+        assertEquals(MessageSize.NOTE, MessageSize.forSize(276f, 220f, 1.5f))
+        assertEquals(MessageSize.FULL, MessageSize.forSize(276f, 338f, 1.5f))
+        assertEquals("smaller than everything", MessageSize.ROW, MessageSize.forSize(30f, 30f))
+        for (fs in LayoutMinimum.FONT_STEPS) {
+            for (size in MessageSize.entries) {
+                assertEquals("$size $fs", size, MessageSize.forSize(size.minimum.widthDp, size.minimum.heightAt(fs), fs))
+            }
+        }
+    }
+
+    @Test
     fun `the bitmap budget is a third of the platform's per-update limit`() {
         // AppWidgetManager allows 1.5 x the screen's own bytes: 6 * w * h.
         assertEquals(6L * 1080 * 2400 / 3, bitmapBudgetBytes(1080, 2400))

@@ -134,9 +134,10 @@ internal object FotozWidgets {
     fun showError(context: Context, ids: IntArray) {
         val app = context.applicationContext
         val manager = AppWidgetManager.getInstance(app) ?: return
+        val fontScale = app.resources.configuration.fontScale
         val renderer = WidgetRenderer(app, { _, _ -> null }, 0L, System.currentTimeMillis(), ZoneId.systemDefault(), withImages = false)
         ids.forEach { id ->
-            runCatching { manager.updateAppWidget(id, (renderer.error(id) as WidgetViews.Single).views) }
+            runCatching { manager.updateAppWidget(id, renderer.error(id).toRemoteViews(manager.getAppWidgetOptions(id), fontScale)) }
         }
     }
 

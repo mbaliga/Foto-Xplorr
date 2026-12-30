@@ -75,11 +75,60 @@ internal data class SizeThresholds(val small: LayoutMinimum, val medium: LayoutM
     }
 }
 
+/** Below this height (one landscape row, about 51 dp) a widget that has a single-line layout uses it. */
+internal const val ROW_BELOW_DP = 72f
+
+/**
+ * How much a message (nothing to show, no access, could not load) says at each size. A message is
+ * words alone, so it has its own table: the title, then one short sentence, then the full one with
+ * what stays off the home screen, each only from the size where it fits whole. Heights follow
+ * [LayoutMinimum.FONT_STEPS], and `WidgetRenderTest` draws every message at every one of them.
+ */
+internal enum class MessageSize(val minimum: LayoutMinimum) {
+    /** One landscape row: the title on one line. */
+    ROW(LayoutMinimum(40f, listOf(40f, 40f, 40f, 40f, 40f, 40f))),
+
+    /** One row upright, two columns: the title alone, on two or three lines. */
+    TITLE(LayoutMinimum(40f, listOf(ROW_BELOW_DP, ROW_BELOW_DP, ROW_BELOW_DP, 90f, 106f, 116f))),
+
+    /** One row upright at a large font: the title and the short sentence, a line each. */
+    LINE(LayoutMinimum(250f, listOf(74f, 78f, 82f, 92f, 156f, 176f))),
+
+    /** Two columns, two rows: the title, the short sentence and "Open Fotoz". */
+    NARROW_NOTE(LayoutMinimum(126f, listOf(150f, 166f, 182f, 206f, 296f, 340f))),
+
+    /** Four columns: the same, a line each. */
+    NOTE(LayoutMinimum(250f, listOf(96f, 104f, 112f, 126f, 190f, 220f))),
+
+    /** Room for the full sentence. */
+    FULL(LayoutMinimum(250f, listOf(176f, 212f, 256f, 336f, 446f, 546f))),
+    ;
+
+    companion object {
+        /** The platform's own rule on API 31 and up: the closest of the layouts that fit, or the smallest. */
+        fun forSize(widthDp: Float, heightDp: Float, fontScale: Float = 1f): MessageSize = entries
+            .filter { widthDp >= it.minimum.widthDp && heightDp >= it.minimum.heightAt(fontScale) }
+            .minByOrNull {
+                val dw = widthDp - it.minimum.widthDp
+                val dh = heightDp - it.minimum.heightAt(fontScale)
+                dw * dw + dh * dh
+            } ?: ROW
+    }
+}
+
 /**
  * Below API 31 the launcher reports a range, not a size: in portrait the widget is
  * `minWidth x maxHeight`, in landscape `maxWidth x minHeight` (the platform's own documented rule
- * for these four options).
+ * for these four options). Null when it never reported any.
  */
+internal fun reportedSize(minWidthDp: Int, minHeightDp: Int, maxWidthDp: Int, maxHeightDp: Int, portrait: Boolean): Pair<Float, Float>? {
+    if (minWidthDp <= 0 && maxWidthDp <= 0) return null
+    val width = if (portrait) minWidthDp else max(minWidthDp, maxWidthDp)
+    val height = if (portrait) max(minHeightDp, maxHeightDp) else minHeightDp
+    return width.toFloat() to height.toFloat()
+}
+
+/** Which layout a reported size gets, below API 31. */
 internal fun sizeFromOptions(
     minWidthDp: Int,
     minHeightDp: Int,
@@ -91,10 +140,8 @@ internal fun sizeFromOptions(
 ): WidgetSize {
     // A launcher that never reported options leaves all four at zero; use the small layout,
     // which is a single tappable summary and fits anything.
-    if (minWidthDp <= 0 && maxWidthDp <= 0) return WidgetSize.SMALL
-    val width = if (portrait) minWidthDp else max(minWidthDp, maxWidthDp)
-    val height = if (portrait) max(minHeightDp, maxHeightDp) else minHeightDp
-    return thresholds.sizeFor(width.toFloat(), height.toFloat(), fontScale)
+    val (width, height) = reportedSize(minWidthDp, minHeightDp, maxWidthDp, maxHeightDp, portrait) ?: return WidgetSize.SMALL
+    return thresholds.sizeFor(width, height, fontScale)
 }
 
 /**

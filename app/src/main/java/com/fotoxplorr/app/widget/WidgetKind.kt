@@ -52,10 +52,10 @@ private object Sizes {
         of(250f, 250f, 250f, 250f, 250f, 250f, 251f),
     )
 
-    /** Photo; a header over four tiles; a header over two rows of four. */
+    /** Photo; a header over four tiles, each at least 48 dp high; a header over two rows of four. */
     val RECENT = SizeThresholds(
         of(110f, 100f, 100f, 100f, 100f, 100f, 100f),
-        of(250f, 100f, 100f, 100f, 100f, 103f, 108f),
+        of(250f, 100f, 101f, 103f, 107f, 112f, 117f),
         of(250f, 250f, 250f, 250f, 250f, 250f, 250f),
     )
 
@@ -77,6 +77,6 @@ private object Sizes {
     val INDEXING = SizeThresholds(
         of(110f, 83f, 91f, 97f, 106f, 119f, 129f),
         of(250f, 117f, 125f, 132f, 143f, 157f, 169f),
-        of(250f, 206f, 223f, 240f, 265f, 297f, 324f),
+        of(250f, 206f, 223f, 264f, 290f, 328f, 358f),
     )
 }

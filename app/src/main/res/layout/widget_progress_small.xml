@@ -22,6 +22,7 @@
         android:autoSizeStepGranularity="1sp"
         android:autoSizeTextType="uniform"
         android:gravity="start|bottom"
+        android:includeFontPadding="false"
         android:maxLines="1"
         android:textColor="@color/widget_on_surface"
         android:textSize="24sp"

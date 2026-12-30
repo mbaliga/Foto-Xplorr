@@ -44,10 +44,10 @@ Minimum width x height in dp at 1x font, then the height at 1.3x and 2x (the tab
 |---|---|---|---|
 | A favourite | 110 x 100 (100, 100) | 250 x 103 (125, 204) | 250 x 250 (250, 250) |
 | On this day | 110 x 100 (100, 100) | 250 x 100 (100, 122) | 250 x 250 (250, 251) |
-| Recent photos | 110 x 100 (100, 100) | 250 x 100 (100, 108) | 250 x 250 (250, 250) |
+| Recent photos | 110 x 100 (100, 100) | 250 x 100 (103, 117) | 250 x 250 (250, 250) |
 | Library at a glance | 110 x 72 (86, 119) | 250 x 98 (116, 160) | 250 x 204 (248, 353) |
 | Collections | 110 x 100 (100, 100) | 200 x 202 (208, 281) | 200 x 306 (312, 422) |
-| Indexing | 110 x 83 (97, 129) | 250 x 117 (132, 169) | 250 x 206 (240, 324) |
+| Indexing | 110 x 83 (97, 129) | 250 x 117 (132, 169) | 250 x 206 (264, 358) |
 
 What that means in cells at the default font (portrait 2x2 130x220, 4x1 276x102, 4x2 276x220, 4x3
 276x337): the picture widgets give one picture at 2x2, the strip at 4x2 and the large layout at 4x3;
@@ -59,14 +59,23 @@ put the number above its words, and the number shrinks to the room left (never b
 five-digit count at a large font is never wrapped or pushed out. `minResizeHeight` is 72 dp for
 Library and 83 dp for Indexing, their small layouts' 1x height.
 
+Where the full words don't fit, a widget says less and cuts nothing: Recent's small layout drops the
+picture's date where it is too long for the line ("Latest · As of 12:54 PM"); Collections gives years for months ("2024 –
+2026"); Indexing's title becomes "Indexing" and its labels "Photos" and "Videos" (TalkBack still says
+what is indexed in them); Library's labels shrink together until the longest is whole. The room is
+measured with the system font (`WidgetRenderer.textWidthDp`), not guessed from the font size.
+
 - **API 31 and up:** one `RemoteViews(Map<SizeF, RemoteViews>)` holds all three layouts, keyed by
   those minimums at the current font size; the launcher switches layout on resize without waking
   the app. A change of font size takes effect at the next redraw.
 - **API 26 to 30:** the reported options pick one layout for landscape and one for portrait, combined
   with `RemoteViews(landscape, portrait)`; a resize arrives as an options change and is drawn again.
+- One row in landscape (about 51 dp tall): Library and Indexing, the two that can be one row high, get
+  a single line (`widget_row.xml`), "21,486 · photos and videos" or "73% · of photos indexed". The
+  picture widgets can't be resized that low, but a phone on its side makes any one-row widget that low;
+  Recent's label is then one line, "Latest · As of 12:54 PM".
 - Below a widget's smallest minimum the small layout is still used (nothing else fits), and every
-  small layout is a single tap target. That is where text can still be cut: a one-row widget in
-  landscape (about 51 dp tall) at 2x font has no room for a line of text and its padding.
+  small layout is a single tap target.
 - Default sizes: A favourite 2x2; Collections 4x3; the rest 4x2. All resize both ways.
 
 ### What each one reads, and what a tap does
@@ -188,7 +197,7 @@ background pass never scans. So "As of" prints when Fotoz last finished reading 
 `noBackupFilesDir`), with the date when it was not today, and "As of: unknown" when no read has
 been recorded yet (the first run after updating to this version). Recent's small layout prints it
 too, because "Latest" is only true as of that read. On this day prints the date it is showing.
-Indexing's status line ("● Indexing now", "◐ Held back, as of …: <the rule's own reason>",
+Indexing's status line ("● Indexing now", "◐ Waiting for the charger, as of …" (the rule's own reason, without its brackets),
 "○ Scheduled …") is in-memory state of the process that drew it, so in a fresh process it is simply
 left out rather than guessed. Every state is a shape and a word, never a colour.
 
@@ -201,11 +210,14 @@ MediaStore sync in the background.
 | State | When | Says |
 |---|---|---|
 | first run | the launcher's `initialLayout`, until the first update lands | "Fotoz · Loading…" |
-| no access | no photo/video permission (full or selected-photos) | "Photos not available · Open Fotoz and allow access to your photos and videos." |
-| empty / withheld | nothing of this kind may be shown | per widget, e.g. "No favourites to show · Star photos in Fotoz and one appears here each day. Archived, sensitive and protected photos never appear on the home screen." |
-| error | reading or drawing failed, or ran out of time | "Couldn't load · Fotoz couldn't read your library just now. Tap to open the app." |
+| no access | no photo/video permission (full or selected-photos) | "Photos not available · Allow access in Fotoz." or, in full, "Open Fotoz and allow access to your photos and videos." |
+| empty / withheld | nothing of this kind may be shown | per widget, e.g. "No favourites to show · Star one in Fotoz." or, in full, "Star photos in Fotoz and one appears here each day. Screenshots, ID documents, and archived, sensitive or protected photos stay off the home screen." |
+| error | reading or drawing failed, or ran out of time | "Couldn't load · Tap to open Fotoz." or, in full, "Fotoz couldn't read your library just now. Tap to open the app." |
 
-Every state opens the app on tap.
+Every state opens the app on tap. Each says as much as its size has room for (`MessageSize` in
+`WidgetSizing.kt`, its own table of minimums that grow with the font size): the title alone at 2x1 and in
+one landscape row; the title, a short sentence and "Open Fotoz" at 2x2 and 4x1; the full sentence, with
+what stays off the home screen, only where all of it fits (4x2 at the default font, 4x3 at 1.5x).
 
 ## Look
 

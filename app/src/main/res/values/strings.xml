@@ -26,9 +26,12 @@
         <item quantity="other">%1$s items</item>
     </plurals>
 
+    <!-- Each message has a title, a short sentence for two columns or one row, and the full one where it fits. -->
     <string name="widget_no_access_title">Photos not available</string>
+    <string name="widget_no_access_short">Allow access in Fotoz.</string>
     <string name="widget_no_access_message">Open Fotoz and allow access to your photos and videos.</string>
     <string name="widget_error_title">Couldn\'t load</string>
+    <string name="widget_error_short">Tap to open Fotoz.</string>
     <string name="widget_error_message">Fotoz couldn\'t read your library just now. Tap to open the app.</string>
 
     <string name="widget_favourite_label">A favourite</string>
@@ -39,6 +42,7 @@
         <item quantity="other">%1$s favourites</item>
     </plurals>
     <string name="widget_favourite_empty_title">No favourites to show</string>
+    <string name="widget_favourite_empty_short">Star one in Fotoz.</string>
     <string name="widget_favourite_empty_message">Star photos in Fotoz and one appears here each day. Screenshots, ID documents, and archived, sensitive or protected photos stay off the home screen.</string>
 
     <string name="widget_on_this_day_label">On this day</string>
@@ -52,6 +56,7 @@
         <item quantity="other">%1$s years ago</item>
     </plurals>
     <string name="widget_on_this_day_empty_title">Nothing from this day</string>
+    <string name="widget_on_this_day_empty_short">None taken on %1$s.</string>
     <string name="widget_on_this_day_empty_message">No photos to show from %1$s in earlier years. Screenshots, ID documents, and archived, sensitive or protected items stay off the home screen.</string>
 
     <string name="widget_recent_label">Recent photos</string>
@@ -59,6 +64,7 @@
     <string name="widget_recent_title">Recent</string>
     <string name="widget_recent_small">Latest · %1$s</string>
     <string name="widget_recent_empty_title">No photos to show</string>
+    <string name="widget_recent_empty_short">New ones appear here.</string>
     <string name="widget_recent_empty_message">Your newest photos appear here once Fotoz has read your library. Screenshots, ID documents, and archived, sensitive or protected items stay off the home screen.</string>
 
     <string name="widget_library_label">Library at a glance</string>
@@ -73,7 +79,8 @@
     <string name="widget_library_albums">Albums</string>
     <string name="widget_library_collections">Collections</string>
     <string name="widget_library_footer">%1$s · Archived, sensitive and protected items aren\'t counted.</string>
-    <string name="widget_library_empty_title">No photos or videos to count</string>
+    <string name="widget_library_empty_title">Nothing to count yet</string>
+    <string name="widget_library_empty_short">Your totals appear here.</string>
     <string name="widget_library_empty_message">Counts appear here once Fotoz has read your library. Archived, sensitive and protected items are never counted.</string>
 
     <string name="widget_collections_label">Collections</string>
@@ -84,10 +91,12 @@
         <item quantity="other">%1$s collections</item>
     </plurals>
     <string name="widget_collection_small">%1$s · %2$s</string>
+    <string name="widget_year_span" translatable="false">%1$d – %2$d</string>
     <string name="widget_collection_undated">Collection</string>
     <string name="widget_cd_collection">Collection of photos from %1$s, %2$s</string>
     <string name="widget_cd_collection_undated">Collection, %1$s</string>
     <string name="widget_collections_empty_title">No collections to show</string>
+    <string name="widget_collections_empty_short">Make one in Fotoz.</string>
     <string name="widget_collections_empty_message">Make a collection in Fotoz to see it here. Only photos that may appear on the home screen are used, so a collection with none stays off it.</string>
 
     <string name="widget_indexing_label">Indexing</string>
@@ -104,14 +113,15 @@
     <string name="widget_indexing_complete">✓ %1$s</string>
     <string name="widget_indexing_running">● Indexing now</string>
     <string name="widget_indexing_reading">● Reading your library: %1$s of %2$s</string>
-    <string name="widget_indexing_waiting">◐ Held back, as of %2$s: %1$s</string>
+    <string name="widget_indexing_waiting">◐ %1$s, as of %2$s</string>
     <string name="widget_indexing_scheduled">○ Scheduled, waiting for Android to give it a turn</string>
     <string name="widget_indexing_footer">Counts leave out archived, sensitive and protected items.</string>
     <string name="widget_indexing_empty_title">Nothing to index yet</string>
+    <string name="widget_indexing_empty_short">Progress appears here.</string>
     <string name="widget_indexing_empty_message">Progress appears here once Fotoz has read your library. Archived, sensitive and protected items are never counted.</string>
 
     <!-- Sample content for the widget picker's previews only; never drawn on a placed widget. -->
-    <string name="widget_sample_day" translatable="false">4 November · 12 items</string>
+    <string name="widget_sample_day" translatable="false">4 Nov · 9 items</string>
     <string name="widget_sample_year1" translatable="false">2025</string>
     <string name="widget_sample_year2" translatable="false">2023</string>
     <string name="widget_sample_year3" translatable="false">2021</string>
