@@ -2,7 +2,9 @@
 <!--
   Every non-content state: no photo access, nothing to show, could not load. The
   whole widget opens the app. The renderer picks how much is said at each size (MessageSize), so every
-  line shown is whole; the line limits are only a last resort.
+  line shown is whole; the line limits are only a last resort. The texts are
+  wrap_content wide on purpose: the launcher swaps the words in while it is still resizing, and a text
+  of fixed width would keep the line breaks of the old size.
 -->
 <LinearLayout
     xmlns:android="http://schemas.android.com/apk/res/android"
@@ -15,7 +17,7 @@
     android:gravity="center_vertical">
     <TextView
         android:id="@+id/widget_title"
-        android:layout_width="match_parent"
+        android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         android:ellipsize="end"
         android:maxLines="4"
@@ -24,7 +26,7 @@
         android:textStyle="bold" />
     <TextView
         android:id="@+id/widget_message"
-        android:layout_width="match_parent"
+        android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         android:ellipsize="end"
         android:maxLines="14"
@@ -33,10 +35,10 @@
         android:layout_marginTop="4dp" />
     <TextView
         android:id="@+id/widget_action"
-        android:layout_width="match_parent"
+        android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         android:ellipsize="end"
-        android:maxLines="1"
+        android:maxLines="2"
         android:textColor="@color/widget_accent"
         android:textSize="12sp"
         android:textStyle="bold"

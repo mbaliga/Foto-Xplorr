@@ -114,7 +114,7 @@ internal class WidgetRenderer(
         val title = string(R.string.widget_on_this_day_title)
         val meta = string(
             R.string.widget_on_this_day_meta,
-            dayWithoutYear(content.today),
+            dayWithoutYear(content.today, shortMonth = true),
             plural(R.plurals.widget_item_count, content.totalCount),
         )
         val openApp = openApp(widgetId)

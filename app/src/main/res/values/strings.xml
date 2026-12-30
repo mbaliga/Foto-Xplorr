@@ -120,7 +120,7 @@
     <string name="widget_indexing_empty_message">Progress appears here once Fotoz has read your library. Archived, sensitive and protected items are never counted.</string>
 
     <!-- Sample content for the widget picker's previews only; never drawn on a placed widget. -->
-    <string name="widget_sample_day" translatable="false">4 November · 12 items</string>
+    <string name="widget_sample_day" translatable="false">4 Nov · 9 items</string>
     <string name="widget_sample_year1" translatable="false">2025</string>
     <string name="widget_sample_year2" translatable="false">2023</string>
     <string name="widget_sample_year3" translatable="false">2021</string>

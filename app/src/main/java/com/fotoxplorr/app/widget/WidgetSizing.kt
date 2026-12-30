@@ -89,19 +89,19 @@ internal enum class MessageSize(val minimum: LayoutMinimum) {
     ROW(LayoutMinimum(40f, listOf(40f, 40f, 40f, 40f, 40f, 40f))),
 
     /** One row upright, two columns: the title alone, on two or three lines. */
-    TITLE(LayoutMinimum(40f, listOf(ROW_BELOW_DP, ROW_BELOW_DP, ROW_BELOW_DP, 90f, 100f, 110f))),
+    TITLE(LayoutMinimum(40f, listOf(ROW_BELOW_DP, ROW_BELOW_DP, ROW_BELOW_DP, 90f, 106f, 116f))),
 
     /** One row upright at a large font: the title and the short sentence, a line each. */
-    LINE(LayoutMinimum(250f, listOf(74f, 78f, 82f, 92f, 150f, 174f))),
+    LINE(LayoutMinimum(250f, listOf(74f, 78f, 82f, 92f, 156f, 176f))),
 
     /** Two columns, two rows: the title, the short sentence and "Open Fotoz". */
-    NARROW_NOTE(LayoutMinimum(126f, listOf(150f, 166f, 182f, 206f, 260f, 300f))),
+    NARROW_NOTE(LayoutMinimum(126f, listOf(150f, 166f, 182f, 206f, 296f, 340f))),
 
     /** Four columns: the same, a line each. */
     NOTE(LayoutMinimum(250f, listOf(96f, 104f, 112f, 126f, 190f, 220f))),
 
     /** Room for the full sentence. */
-    FULL(LayoutMinimum(250f, listOf(176f, 212f, 256f, 336f, 440f, 520f))),
+    FULL(LayoutMinimum(250f, listOf(176f, 212f, 256f, 336f, 446f, 546f))),
     ;
 
     companion object {
