@@ -386,7 +386,7 @@ class WidgetRenderTest {
     private fun render(kind: WidgetKind, widgetId: Int, lib: WidgetLibrary = fullLibrary): WidgetViews = runBlocking {
         val indexing = if (kind == WidgetKind.INDEXING) {
             // 10 of the 14 visible photos indexed, the one visible video not yet scanned (stand-in numbers).
-            indexingState(lib, photosPending = 4, videosScanned = 0, activity = IndexingActivity.Waiting("Not charging (rule: only while charging, and only at night)", readAt))
+            indexingState(lib, photosPending = 4, videosScanned = 0, activity = IndexingActivity.Waiting("Waiting for battery above 20% (now 14%)", readAt))
         } else {
             null
         }

@@ -47,7 +47,7 @@ Minimum width x height in dp at 1x font, then the height at 1.3x and 2x (the tab
 | Recent photos | 110 x 100 (100, 100) | 250 x 100 (103, 117) | 250 x 250 (250, 250) |
 | Library at a glance | 110 x 72 (86, 119) | 250 x 98 (116, 160) | 250 x 204 (248, 353) |
 | Collections | 110 x 100 (100, 100) | 200 x 202 (208, 281) | 200 x 306 (312, 422) |
-| Indexing | 110 x 83 (97, 129) | 250 x 117 (132, 169) | 250 x 206 (240, 324) |
+| Indexing | 110 x 83 (97, 129) | 250 x 117 (132, 169) | 250 x 206 (240, 358) |
 
 What that means in cells at the default font (portrait 2x2 130x220, 4x1 276x102, 4x2 276x220, 4x3
 276x337): the picture widgets give one picture at 2x2, the strip at 4x2 and the large layout at 4x3;
@@ -60,7 +60,7 @@ five-digit count at a large font is never wrapped or pushed out. `minResizeHeigh
 Library and 83 dp for Indexing, their small layouts' 1x height.
 
 Where the full words don't fit, a widget says less and cuts nothing: Recent's small layout drops the
-picture's date above 1.15x ("Latest · As of 12:54 PM"); Collections gives years for months ("2024 –
+picture's date where it is too long for the line ("Latest · As of 12:54 PM"); Collections gives years for months ("2024 –
 2026"); Indexing's title becomes "Indexing" and its labels "Photos" and "Videos" (TalkBack still says
 what is indexed in them); Library's labels shrink together until the longest is whole. The room is
 measured with the system font (`WidgetRenderer.textWidthDp`), not guessed from the font size.
@@ -197,7 +197,7 @@ background pass never scans. So "As of" prints when Fotoz last finished reading 
 `noBackupFilesDir`), with the date when it was not today, and "As of: unknown" when no read has
 been recorded yet (the first run after updating to this version). Recent's small layout prints it
 too, because "Latest" is only true as of that read. On this day prints the date it is showing.
-Indexing's status line ("● Indexing now", "◐ Held back, as of …: <the rule's own reason>",
+Indexing's status line ("● Indexing now", "◐ Waiting for the charger, as of …" (the rule's own reason, without its brackets),
 "○ Scheduled …") is in-memory state of the process that drew it, so in a fresh process it is simply
 left out rather than guessed. Every state is a shape and a word, never a colour.
 

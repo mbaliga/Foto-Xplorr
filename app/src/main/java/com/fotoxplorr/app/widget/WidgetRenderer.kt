@@ -164,7 +164,7 @@ internal class WidgetRenderer(
         val openApp = openApp(widgetId)
 
         // "Latest" only as of the last read of the library, so the small layout says when too. In one
-        // landscape row, and at a large font, only that fits; the picture's own date is still read out.
+        // landscape row, and where the date is too long, only that fits; the picture's own date is still read out.
         val asOfOnly = string(R.string.widget_recent_small, meta)
         fun photo(label: String, lines: Int) = RemoteViews(packageName, R.layout.widget_photo_small).apply {
             bindPicture(R.id.widget_image, R.id.widget_badge, latest, bitmaps[latest.id.value])
@@ -172,8 +172,9 @@ internal class WidgetRenderer(
             setInt(R.id.widget_label, "setMaxLines", lines)
             setOnClickPendingIntent(android.R.id.background, openItem(widgetId, 0, latest, items))
         }
-        val dated = string(R.string.widget_two_lines, string(R.string.widget_recent_small, compactDate(latest)), meta)
-        val small = photo(if (largeText) asOfOnly else dated, lines = 2)
+        val lines = listOf(string(R.string.widget_recent_small, compactDate(latest)), meta)
+        val dated = lines.all { textWidthDp(it, 12f) <= NARROW_LABEL_DP }
+        val small = photo(if (dated) string(R.string.widget_two_lines, lines[0], lines[1]) else asOfOnly, lines = 2)
         fun grid(rows: Int) = RemoteViews(packageName, R.layout.widget_grid).apply {
             bindHeader(title, meta)
             setOnClickPendingIntent(android.R.id.background, openApp)
@@ -335,6 +336,7 @@ internal class WidgetRenderer(
             } else {
                 setViewVisibility(R.id.widget_status, View.VISIBLE)
                 setTextViewText(R.id.widget_status, status)
+                setInt(R.id.widget_status, "setMaxLines", if (resources.configuration.fontScale > STATUS_WRAPS) 3 else 2)
             }
             setTextViewText(R.id.widget_footer, string(R.string.widget_indexing_footer))
         }
@@ -369,7 +371,8 @@ internal class WidgetRenderer(
             numbers.format(activity.scanned),
             numbers.format(activity.discovered),
         )
-        is IndexingActivity.Waiting -> string(R.string.widget_indexing_waiting, activity.reason, stamp(activity.checkedAtMillis))
+        // The reason in brief, without what it says in brackets: "Waiting for the charger".
+        is IndexingActivity.Waiting -> string(R.string.widget_indexing_waiting, activity.reason.substringBefore(" ("), shortStamp(activity.checkedAtMillis))
         IndexingActivity.Scheduled -> string(R.string.widget_indexing_scheduled)
     }
 
@@ -621,16 +624,21 @@ internal class WidgetRenderer(
         TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, sp, resources.displayMetrics) / resources.displayMetrics.density
 
     /** How wide a line of text is, in the system font the launcher draws it with. */
-    private fun textWidthDp(text: String, sp: Float, bold: Boolean = false): Float = Paint().apply {
-        textSize = textDp(sp)
+    private fun textWidthDp(text: String, sp: Float, bold: Boolean = false): Float = Paint(Paint.SUBPIXEL_TEXT_FLAG).apply {
+        // Measured large and scaled back: at the real size, letter widths are rounded up to whole pixels.
+        textSize = textDp(sp) * 16f
         typeface = if (bold) Typeface.DEFAULT_BOLD else Typeface.DEFAULT
-    }.measureText(text)
+    }.measureText(text) / 16f
 
     private companion object {
         /** Above this font size the narrowest layouts say less, or say it smaller. */
         const val LARGE_TEXT = 1.15f
+        /** Above this font size the indexing status may take a third line; its minimum height counts it. */
+        const val STATUS_WRAPS = 1.3f
         /** What the four-column layouts (250 dp and up) leave for text, inside their padding. */
         const val WIDE_TEXT_DP = 226f
+        /** What a photo's label has in two columns (130 dp) on a common phone. */
+        const val NARROW_LABEL_DP = 114f
         /** A list row's cover and the gap after it. */
         const val ROW_COVER_DP = 60f
         /** Between the two texts of one line, with a little to spare. */
