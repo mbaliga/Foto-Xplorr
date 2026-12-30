@@ -77,6 +77,6 @@ private object Sizes {
     val INDEXING = SizeThresholds(
         of(110f, 83f, 91f, 97f, 106f, 119f, 129f),
         of(250f, 117f, 125f, 132f, 143f, 157f, 169f),
-        of(250f, 206f, 223f, 240f, 290f, 328f, 358f),
+        of(250f, 206f, 223f, 264f, 290f, 328f, 358f),
     )
 }

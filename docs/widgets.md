@@ -47,7 +47,7 @@ Minimum width x height in dp at 1x font, then the height at 1.3x and 2x (the tab
 | Recent photos | 110 x 100 (100, 100) | 250 x 100 (103, 117) | 250 x 250 (250, 250) |
 | Library at a glance | 110 x 72 (86, 119) | 250 x 98 (116, 160) | 250 x 204 (248, 353) |
 | Collections | 110 x 100 (100, 100) | 200 x 202 (208, 281) | 200 x 306 (312, 422) |
-| Indexing | 110 x 83 (97, 129) | 250 x 117 (132, 169) | 250 x 206 (240, 358) |
+| Indexing | 110 x 83 (97, 129) | 250 x 117 (132, 169) | 250 x 206 (264, 358) |
 
 What that means in cells at the default font (portrait 2x2 130x220, 4x1 276x102, 4x2 276x220, 4x3
 276x337): the picture widgets give one picture at 2x2, the strip at 4x2 and the large layout at 4x3;
