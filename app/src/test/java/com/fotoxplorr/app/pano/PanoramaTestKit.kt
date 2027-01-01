@@ -1,5 +1,15 @@
 package com.fotoxplorr.app.pano
 
+import com.asystemofcells.panorama.AutoCrop
+import com.asystemofcells.panorama.ColourScene
+import com.asystemofcells.panorama.Error
+import com.asystemofcells.panorama.IntArrayCanvas
+import com.asystemofcells.panorama.PanoGeometry
+import com.asystemofcells.panorama.PanoPixels
+import com.asystemofcells.panorama.PanoPoint
+import com.asystemofcells.panorama.PanoSize
+import com.asystemofcells.panorama.SyntheticPanoScene
+import com.asystemofcells.panorama.compareToTruth
 import com.fotoxplorr.app.media.DecodeLimits
 import com.fotoxplorr.app.media.MediaAsset
 import com.fotoxplorr.app.media.targetSize

@@ -1,5 +1,7 @@
 package com.fotoxplorr.app.pano
 
+import com.asystemofcells.panorama.PanoGeometry
+import com.asystemofcells.panorama.PanoSize
 import com.fotoxplorr.app.editor.MAX_EXPORT_EDGE
 import com.fotoxplorr.app.editor.MAX_EXPORT_PIXELS
 import com.fotoxplorr.app.media.MediaAsset

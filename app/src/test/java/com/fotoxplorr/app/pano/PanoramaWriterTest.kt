@@ -11,6 +11,15 @@ import android.net.Uri
 import android.os.ParcelFileDescriptor
 import android.provider.MediaStore
 import androidx.exifinterface.media.ExifInterface
+import com.asystemofcells.panorama.AutoCrop
+import com.asystemofcells.panorama.ColourScene
+import com.asystemofcells.panorama.FunctionSource
+import com.asystemofcells.panorama.PanoCompositor
+import com.asystemofcells.panorama.PanoPoint
+import com.asystemofcells.panorama.stitch
+import java.io.File
+import java.util.concurrent.CountDownLatch
+import kotlin.concurrent.thread
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
@@ -32,9 +41,6 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
-import java.io.File
-import java.util.concurrent.CountDownLatch
-import kotlin.concurrent.thread
 
 /**
  * [PanoramaWriter] and [BitmapPanoCanvas] with real bitmaps (Robolectric native graphics) and a

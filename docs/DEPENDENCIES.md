@@ -110,6 +110,7 @@ was available. Test-only rows are in the second table.
 | `com.asystemofcells:hyle` | 0.2.0 | Apache-2.0 for the code (Hyle repository `LICENSE` and `NOTICE`, read); its fonts are OFL, see `MODEL_LICENSES.md` | Hyle Design System: theme, tokens, components. A Gradle composite build via the git submodule, not a Maven artifact. | both | built from source | No |
 | `com.asystemofcells:crash-recovery` | 1.4.0 | Apache-2.0 (Shared-Libraries repository root `LICENSE`, head read) | Captures a device-only crash and shows a recovery screen on next launch. Composite build from the `shared-libraries` submodule. | both | built from source | No |
 | `com.asystemofcells:cell-shell` | 0.1.0 | Apache-2.0 (Shared-Libraries repository root `LICENSE`, head read) | The constellation's navigation and motion shell (rooms, word wheel, edge scrubber). Composite build from the `shared-libraries` submodule. | both | built from source | No |
+| `com.asystemofcells:panorama` | 0.1.0 | Apache-2.0 (Shared-Libraries repository root `LICENSE`, head read) | Sideways panorama stitching in plain Kotlin, moved out of Fotoz. Composite build from the `shared-libraries` submodule; its test fixtures are used by unit tests only. | both | built from source | No |
 
 ### Test, debug and benchmark only (never in a release APK)
 
