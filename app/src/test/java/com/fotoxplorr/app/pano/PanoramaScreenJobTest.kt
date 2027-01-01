@@ -6,8 +6,8 @@ import androidx.activity.OnBackPressedDispatcherOwner
 import androidx.activity.compose.LocalOnBackPressedDispatcherOwner
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.key
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -24,11 +24,15 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleRegistry
+import com.asystemofcells.panorama.PanoGeometry
+import com.asystemofcells.panorama.PanoSize
 import com.fotoxplorr.app.gallery.GalleryPreferencesState
 import com.fotoxplorr.app.jobs.JobRunner
 import com.fotoxplorr.app.media.MediaAsset
 import com.fotoxplorr.app.ui.FotoXplorrTheme
 import com.fotoxplorr.core.model.MediaId
+import java.io.IOException
+import kotlin.math.abs
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.cancel
@@ -44,8 +48,6 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
-import java.io.IOException
-import kotlin.math.abs
 
 /**
  * The panorama screen with the REAL job behind it (aligner, layout, exposure, compositor, preview

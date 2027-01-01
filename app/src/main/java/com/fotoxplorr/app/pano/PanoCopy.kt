@@ -1,5 +1,7 @@
 package com.fotoxplorr.app.pano
 
+import com.asystemofcells.panorama.PanoGeometry
+
 /**
  * The words the panorama maker owns. One short sentence each (owner feedback #6). The job returns
  * these, never an exception's text, so what a person reads is the same whatever the platform threw.

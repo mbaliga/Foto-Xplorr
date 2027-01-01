@@ -350,6 +350,11 @@ dependencies {
     // their own version of it is precisely how that feel drifts apart.
     implementation("com.asystemofcells:cell-shell:0.1.0")
 
+    // Sideways panorama stitching (align, plan, blend, crop), moved to the shared libraries. Fotoz keeps the screen,
+    // the job, the file writer and the words. Its drawn test scenes come along as test fixtures.
+    implementation("com.asystemofcells:panorama:0.1.0")
+    testImplementation(testFixtures("com.asystemofcells:panorama:0.1.0"))
+
     testImplementation("junit:junit:4.13.2")
     // WS-D: JobRunner's state transitions run real coroutines (progress callbacks, cancellation)
     // and need a deterministic test dispatcher rather than a real one.

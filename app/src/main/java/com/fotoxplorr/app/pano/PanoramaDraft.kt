@@ -1,5 +1,8 @@
 package com.fotoxplorr.app.pano
 
+import com.asystemofcells.panorama.PanoGeometry
+import com.asystemofcells.panorama.PanoPoint
+import com.asystemofcells.panorama.PanoSize
 import com.fotoxplorr.app.media.MediaAsset
 import com.fotoxplorr.core.model.MediaId
 

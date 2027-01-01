@@ -1,12 +1,15 @@
 package com.fotoxplorr.app.pano
 
+import com.asystemofcells.panorama.PairAligner
+import com.asystemofcells.panorama.PanoGeometry
+import com.asystemofcells.panorama.SyntheticPanoScene
+import java.util.Random
+import kotlin.math.abs
+import kotlin.math.max
 import kotlinx.coroutines.runBlocking
 import org.junit.AfterClass
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import java.util.Random
-import kotlin.math.abs
-import kotlin.math.max
 
 /**
  * How much do the imperfections of a handheld sweep cost, measured on the job's own chain: the grey

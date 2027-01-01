@@ -1,6 +1,8 @@
 package com.fotoxplorr.app.pano
 
 import android.graphics.Bitmap
+import com.asystemofcells.panorama.AutoCrop
+import com.asystemofcells.panorama.PanoSize
 import com.fotoxplorr.app.media.DecodeLimits
 import com.fotoxplorr.app.media.MediaAsset
 import java.util.concurrent.ConcurrentHashMap
